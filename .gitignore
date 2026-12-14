@@ -1,0 +1,31 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Laravel Backend Artifacts
+backend/vendor/
+backend/database/*.sqlite
+backend/database/*.sqlite-journal
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*.php
+backend/public/storage
+backend/public/build
+backend/public/hot
+backend/.phpunit.cache
+backend/.phpunit.result.cache
+
+# React Frontend Artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

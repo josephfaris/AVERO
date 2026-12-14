@@ -1,0 +1,337 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\CustomerAddress;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class CustomerAuthController extends Controller
+{
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = User::query()->create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+            'password' => Hash::make($validated['password']),
+            'is_admin' => false,
+        ]);
+
+        $token = $user->createToken('warmnest-customer')->plainTextToken;
+
+        return response()->json([
+            'token' => $token,
+            'user' => $this->serializeUser($user),
+        ], 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = User::query()->where('email', strtolower(trim($validated['email'])))->first();
+
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'message' => 'Invalid email or password.',
+            ], 401);
+        }
+
+        $token = $user->createToken('warmnest-customer')->plainTextToken;
+
+        return response()->json([
+            'token' => $token,
+            'user' => $this->serializeUser($user),
+        ]);
+    }
+
+    public function googleAuth(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'credential' => ['required', 'string'],
+            'mode' => ['nullable', 'string', 'in:login,register'],
+        ]);
+
+        $clientId = (string) config('services.google.client_id', '');
+        if ($clientId === '') {
+            return response()->json([
+                'message' => 'Google Sign-In is not configured yet. Set GOOGLE_CLIENT_ID in backend/.env.',
+            ], 422);
+        }
+
+        try {
+            $response = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
+                'id_token' => $validated['credential'],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Could not reach Google authentication service.',
+            ], 502);
+        }
+
+        if (! $response->ok()) {
+            return response()->json([
+                'message' => 'Invalid or expired Google token.',
+            ], 401);
+        }
+
+        $payload = $response->json();
+        $aud = (string) ($payload['aud'] ?? '');
+        $email = strtolower(trim((string) ($payload['email'] ?? '')));
+        $sub = trim((string) ($payload['sub'] ?? ''));
+        $emailVerified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($aud !== $clientId || ! $emailVerified || $email === '' || $sub === '') {
+            return response()->json([
+                'message' => 'Google account verification failed.',
+            ], 401);
+        }
+
+        $name = trim((string) ($payload['name'] ?? '')) ?: explode('@', $email)[0];
+        $avatar = ! empty($payload['picture']) ? (string) $payload['picture'] : null;
+
+        $user = User::query()
+            ->where('google_id', $sub)
+            ->orWhere('email', $email)
+            ->first();
+
+        $isNewUser = false;
+        if ($user) {
+            $updates = [];
+            if (empty($user->google_id)) {
+                $updates['google_id'] = $sub;
+            }
+            if ($avatar && $user->avatar !== $avatar) {
+                $updates['avatar'] = $avatar;
+            }
+            if ($user->email_verified_at === null) {
+                $updates['email_verified_at'] = now();
+            }
+            if (! empty($updates)) {
+                $user->forceFill($updates)->save();
+            }
+        } else {
+            $isNewUser = true;
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'google_id' => $sub,
+                'avatar' => $avatar,
+                'email_verified_at' => now(),
+                'password' => Hash::make(Str::random(32)),
+                'is_admin' => false,
+            ]);
+        }
+
+        $token = $user->createToken('warmnest-customer')->plainTextToken;
+
+        return response()->json([
+            'token' => $token,
+            'user' => $this->serializeUser($user->fresh()),
+            'is_new_user' => $isNewUser,
+        ], $isNewUser ? 201 : 200);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()?->currentAccessToken()?->delete();
+
+        return response()->json([
+            'message' => 'Logged out successfully.',
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        return response()->json($this->serializeUser($request->user()));
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'current_password' => ['nullable', 'string'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $updates = [
+            'name' => trim($validated['name']),
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+        ];
+
+        if (! empty($validated['password'])) {
+            if (empty($validated['current_password']) || ! Hash::check($validated['current_password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Current password is incorrect.'],
+                ]);
+            }
+            $updates['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($updates);
+
+        return response()->json([
+            'message' => 'Profile updated.',
+            'user' => $this->serializeUser($user->fresh()),
+        ]);
+    }
+
+    public function orders(Request $request): JsonResponse
+    {
+        $orders = Order::query()
+            ->where('user_id', $request->user()->id)
+            ->with('items')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(15);
+
+        return response()->json($orders);
+    }
+
+    public function addresses(Request $request): JsonResponse
+    {
+        $addresses = CustomerAddress::query()
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('is_default')
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json($addresses);
+    }
+
+    public function storeAddress(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'label' => ['nullable', 'string', 'max:60'],
+            'recipient_name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:30'],
+            'governorate' => ['required', 'string', 'max:80'],
+            'address' => ['required', 'string', 'max:500'],
+            'is_default' => ['nullable', 'boolean'],
+        ]);
+
+        $address = DB::transaction(function () use ($user, $validated, $request) {
+            $hasAny = CustomerAddress::query()->where('user_id', $user->id)->exists();
+            $makeDefault = $request->boolean('is_default') || ! $hasAny;
+
+            if ($makeDefault) {
+                CustomerAddress::query()->where('user_id', $user->id)->update(['is_default' => false]);
+            }
+
+            return CustomerAddress::query()->create([
+                'user_id' => $user->id,
+                'label' => trim((string) ($validated['label'] ?? 'Home')) ?: 'Home',
+                'recipient_name' => trim($validated['recipient_name']),
+                'phone' => trim($validated['phone']),
+                'governorate' => trim($validated['governorate']),
+                'address' => trim($validated['address']),
+                'is_default' => $makeDefault,
+            ]);
+        });
+
+        return response()->json($address, 201);
+    }
+
+    public function updateAddress(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $address = CustomerAddress::query()
+            ->where('user_id', $user->id)
+            ->findOrFail($id);
+
+        $validated = $request->validate([
+            'label' => ['nullable', 'string', 'max:60'],
+            'recipient_name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:30'],
+            'governorate' => ['required', 'string', 'max:80'],
+            'address' => ['required', 'string', 'max:500'],
+            'is_default' => ['nullable', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($user, $address, $validated, $request) {
+            $makeDefault = $request->boolean('is_default', $address->is_default);
+
+            if ($makeDefault) {
+                CustomerAddress::query()
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $address->id)
+                    ->update(['is_default' => false]);
+            }
+
+            $address->update([
+                'label' => trim((string) ($validated['label'] ?? $address->label)) ?: 'Home',
+                'recipient_name' => trim($validated['recipient_name']),
+                'phone' => trim($validated['phone']),
+                'governorate' => trim($validated['governorate']),
+                'address' => trim($validated['address']),
+                'is_default' => $makeDefault,
+            ]);
+        });
+
+        return response()->json($address->fresh());
+    }
+
+    public function destroyAddress(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $address = CustomerAddress::query()
+            ->where('user_id', $user->id)
+            ->findOrFail($id);
+
+        $wasDefault = $address->is_default;
+        $address->delete();
+
+        if ($wasDefault) {
+            $replacement = CustomerAddress::query()
+                ->where('user_id', $user->id)
+                ->orderByDesc('id')
+                ->first();
+            $replacement?->update(['is_default' => true]);
+        }
+
+        return response()->json([
+            'message' => 'Address removed.',
+        ]);
+    }
+
+    private function serializeUser(User $user): array
+    {
+        $user->loadCount(['orders', 'addresses']);
+
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'avatar' => $user->avatar,
+            'has_google' => ! empty($user->google_id),
+            'is_admin' => $user->is_admin,
+            'orders_count' => $user->orders_count,
+            'addresses_count' => $user->addresses_count,
+        ];
+    }
+}
