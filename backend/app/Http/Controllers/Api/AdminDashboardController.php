@@ -16,23 +16,32 @@ class AdminDashboardController extends Controller
 {
     public function index(): JsonResponse
     {
-        $totalOrders = Order::query()->count();
-        $pendingOrders = Order::query()->where('status', 'pending')->count();
-        $totalRevenue = (float) Order::query()
-            ->where('status', '!=', 'cancelled')
-            ->sum('total');
-        $totalProducts = Product::query()->count();
-        $lowStockCount = Product::query()->where('stock', '<=', 5)->count();
-        $lowStockVariantsCount = ProductVariant::query()->where('is_active', true)->where('stock', '<=', 3)->count();
-        $totalCustomers = User::query()->where('is_admin', false)->count();
-        $activeCouponsCount = Coupon::query()->where('is_active', true)->count();
-        $totalReviews = Review::query()->count();
-        $hiddenReviews = Review::query()->where('is_approved', false)->count();
-
         $ordersByStatus = Order::query()
             ->select('status', DB::raw('count(*) as count'))
             ->groupBy('status')
             ->pluck('count', 'status');
+
+        $totalOrders = (int) $ordersByStatus->sum();
+        $pendingOrders = (int) ($ordersByStatus['pending'] ?? 0);
+        $totalRevenue = (float) Order::query()
+            ->where('status', '!=', 'cancelled')
+            ->sum('total');
+
+        $productStats = Product::query()
+            ->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN stock <= 5 THEN 1 ELSE 0 END), 0) as low_stock')
+            ->first();
+        $totalProducts = (int) ($productStats->total ?? 0);
+        $lowStockCount = (int) ($productStats->low_stock ?? 0);
+
+        $lowStockVariantsCount = ProductVariant::query()->where('is_active', true)->where('stock', '<=', 3)->count();
+        $totalCustomers = User::query()->where('is_admin', false)->count();
+        $activeCouponsCount = Coupon::query()->where('is_active', true)->count();
+
+        $reviewStats = Review::query()
+            ->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN is_approved = 0 THEN 1 ELSE 0 END), 0) as hidden')
+            ->first();
+        $totalReviews = (int) ($reviewStats->total ?? 0);
+        $hiddenReviews = (int) ($reviewStats->hidden ?? 0);
 
         $recentOrders = Order::query()
             ->with('items')

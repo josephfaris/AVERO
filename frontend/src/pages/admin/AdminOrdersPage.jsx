@@ -1,8 +1,22 @@
 import { Eye, Mail, MapPin, Phone, Search, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
+
+function buildOrdersUrl(status, search) {
+  const params = new URLSearchParams();
+  if (status && status !== 'all') params.set('status', status);
+  if (search) params.set('search', search);
+  const qs = params.toString();
+  return qs ? `/api/admin/orders?${qs}` : '/api/admin/orders';
+}
 
 const STATUSES = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 
@@ -18,32 +32,53 @@ export default function AdminOrdersPage() {
   const { t, formatPrice, translateGov, translateStatus, translateColor, translateSize } =
     useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const activeStatus = searchParams.get('status') || 'all';
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  const ordersUrl = buildOrdersUrl(activeStatus, debouncedSearch);
+
+  const [orders, setOrders] = useState(() => peekApiCache(ordersUrl)?.data || []);
+  const [loading, setLoading] = useState(() => !peekApiCache(ordersUrl));
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  const activeStatus = searchParams.get('status') || 'all';
-
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (activeStatus !== 'all') params.set('status', activeStatus);
-      if (search.trim()) params.set('search', search.trim());
-      const res = await apiRequest(`/api/admin/orders?${params.toString()}`);
-      setOrders(res.data || []);
-    } catch {
-      setOrders([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [activeStatus, search]);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+    let active = true;
+    const cached = peekApiCache(ordersUrl);
+    if (cached) {
+      setOrders(cached.data || []);
+      setLoading(false);
+    } else if (orders.length === 0) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+
+    cachedApiRequest(ordersUrl, { ttlMs: 30000 })
+      .then((res) => {
+        if (active) setOrders(res.data || []);
+      })
+      .catch(() => {
+        if (active && !cached) setOrders([]);
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [ordersUrl]);
 
   const handleStatusUpdate = async (orderId, nextStatus) => {
     setUpdatingStatus(true);
@@ -52,10 +87,23 @@ export default function AdminOrdersPage() {
         method: 'PATCH',
         body: { status: nextStatus },
       });
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      const updatedOrder = res.order;
+      const nextOrders =
+        activeStatus !== 'all' && updatedOrder.status !== activeStatus
+          ? orders.filter((o) => o.id !== orderId)
+          : orders.map((o) => (o.id === orderId ? updatedOrder : o));
+      setOrders(nextOrders);
       if (selectedOrder?.id === orderId) {
-        setSelectedOrder(res.order);
+        setSelectedOrder(updatedOrder);
       }
+      const prevCached = peekApiCache(ordersUrl);
+      invalidateApiCache('/api/admin/orders');
+      if (prevCached) {
+        setApiCache(ordersUrl, { ...prevCached, data: nextOrders });
+      }
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/admin/products');
+      invalidateApiCache('/api/home');
     } catch (err) {
       alert(err.message || 'Could not update status.');
     } finally {
@@ -67,8 +115,15 @@ export default function AdminOrdersPage() {
     if (!window.confirm('Delete this order permanently?')) return;
     try {
       await apiRequest(`/api/admin/orders/${orderId}`, { method: 'DELETE' });
-      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      const nextOrders = orders.filter((o) => o.id !== orderId);
+      setOrders(nextOrders);
       if (selectedOrder?.id === orderId) setSelectedOrder(null);
+      const prevCached = peekApiCache(ordersUrl);
+      invalidateApiCache('/api/admin/orders');
+      if (prevCached) {
+        setApiCache(ordersUrl, { ...prevCached, data: nextOrders });
+      }
+      invalidateApiCache('/api/admin/dashboard');
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }
@@ -134,7 +189,7 @@ export default function AdminOrdersPage() {
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-sand/70">
+            <tbody className={`divide-y divide-sand/70 transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-cocoa">

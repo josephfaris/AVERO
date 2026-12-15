@@ -3,29 +3,42 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useStore } from '../../context/StoreContext';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, cachedApiRequest, peekApiCache, setApiCache } from '../../lib/api';
+
+const DEFAULT_SETTINGS = {
+  store_name: 'Avero',
+  admin_order_email: 'admin@avero.com',
+  free_shipping_threshold: 2000,
+  shipping_fee: 85,
+  announcement_text: '',
+  announcement_text_ar: '',
+  whatsapp_number: '+201000000000',
+};
 
 export default function AdminSettingsPage() {
   const { refreshStore } = useStore();
   const { t } = useLanguage();
-  const [form, setForm] = useState({
-    store_name: 'Avero',
-    admin_order_email: 'admin@avero.com',
-    free_shipping_threshold: 2000,
-    shipping_fee: 85,
-    announcement_text: '',
-    announcement_text_ar: '',
-    whatsapp_number: '+201000000000',
-  });
-  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(() => ({
+    ...DEFAULT_SETTINGS,
+    ...(peekApiCache('/api/admin/settings') || {}),
+  }));
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/settings'));
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
-    apiRequest('/api/admin/settings')
-      .then((data) => setForm((prev) => ({ ...prev, ...data })))
+    let active = true;
+    cachedApiRequest('/api/admin/settings', { ttlMs: 60000 })
+      .then((data) => {
+        if (active) setForm((prev) => ({ ...prev, ...data }));
+      })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -38,6 +51,7 @@ export default function AdminSettingsPage() {
         body: form,
       });
       setForm((prev) => ({ ...prev, ...updated }));
+      setApiCache('/api/admin/settings', updated);
       await refreshStore(true);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);

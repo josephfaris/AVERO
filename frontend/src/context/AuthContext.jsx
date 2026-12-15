@@ -1,24 +1,57 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiRequest, getAdminToken, setAdminToken } from '../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  getAdminToken,
+  invalidateApiCache,
+  setAdminToken,
+} from '../lib/api';
 
 const AuthContext = createContext(null);
+const ADMIN_PROFILE_CACHE_KEY = 'avero_admin_profile_v1';
+
+function readCachedAdmin() {
+  if (!getAdminToken()) return null;
+  try {
+    const raw = localStorage.getItem(ADMIN_PROFILE_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAdmin(user) {
+  try {
+    if (user) {
+      localStorage.setItem(ADMIN_PROFILE_CACHE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(ADMIN_PROFILE_CACHE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [checking, setChecking] = useState(true);
+  const [user, setUser] = useState(() => readCachedAdmin());
+  const [checking, setChecking] = useState(() => Boolean(getAdminToken()) && !readCachedAdmin());
 
   const fetchMe = useCallback(async () => {
     const token = getAdminToken();
     if (!token) {
+      writeCachedAdmin(null);
       setUser(null);
       setChecking(false);
       return;
     }
     try {
-      const me = await apiRequest('/api/admin/me', { token });
+      const me = await cachedApiRequest('/api/admin/me', { ttlMs: 30000 });
       setUser(me);
+      writeCachedAdmin(me);
     } catch {
       setAdminToken('');
+      writeCachedAdmin(null);
+      invalidateApiCache('/api/admin');
       setUser(null);
     } finally {
       setChecking(false);
@@ -35,7 +68,9 @@ export function AuthProvider({ children }) {
       body: { email, password },
       token: '',
     });
+    invalidateApiCache('/api/admin');
     setAdminToken(data.token);
+    writeCachedAdmin(data.user);
     setUser(data.user);
     return data.user;
   };
@@ -47,6 +82,8 @@ export function AuthProvider({ children }) {
       // ignore
     }
     setAdminToken('');
+    writeCachedAdmin(null);
+    invalidateApiCache('/api/admin');
     setUser(null);
   };
 

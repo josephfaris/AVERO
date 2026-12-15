@@ -1,7 +1,13 @@
 import { Edit3, Plus, Tag, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
 
 const EMPTY_FORM = {
   code: '',
@@ -17,21 +23,25 @@ const EMPTY_FORM = {
 
 export default function AdminCouponsPage() {
   const { t, formatPrice } = useLanguage();
-  const [coupons, setCoupons] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [coupons, setCoupons] = useState(() => peekApiCache('/api/admin/coupons') || []);
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/coupons'));
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const loadCoupons = useCallback(async () => {
-    setLoading(true);
+  const loadCoupons = useCallback(async (force = false) => {
+    const cached = !force ? peekApiCache('/api/admin/coupons') : null;
+    if (cached) {
+      setCoupons(Array.isArray(cached) ? cached : []);
+      setLoading(false);
+    }
     try {
-      const list = await apiRequest('/api/admin/coupons');
+      const list = await cachedApiRequest('/api/admin/coupons', { ttlMs: 45000, force });
       setCoupons(Array.isArray(list) ? list : []);
     } catch {
-      setCoupons([]);
+      if (!cached) setCoupons([]);
     } finally {
       setLoading(false);
     }
@@ -88,8 +98,10 @@ export default function AdminCouponsPage() {
           body: payload,
         });
       }
+      invalidateApiCache('/api/admin/coupons');
+      invalidateApiCache('/api/admin/dashboard');
       setModalOpen(false);
-      await loadCoupons();
+      await loadCoupons(true);
     } catch (err) {
       setError(err.message || 'Could not save promo code.');
     } finally {
@@ -101,7 +113,10 @@ export default function AdminCouponsPage() {
     if (!window.confirm(`Delete promo code "${coupon.code}"?`)) return;
     try {
       await apiRequest(`/api/admin/coupons/${coupon.id}`, { method: 'DELETE' });
-      setCoupons((prev) => prev.filter((c) => c.id !== coupon.id));
+      const nextList = coupons.filter((c) => c.id !== coupon.id);
+      setCoupons(nextList);
+      setApiCache('/api/admin/coupons', nextList);
+      invalidateApiCache('/api/admin/dashboard');
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }

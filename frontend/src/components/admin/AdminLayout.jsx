@@ -13,15 +13,25 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { Link, NavLink, Navigate, Outlet } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { prefetchAdminRoute, warmCoreAdminRoutes } from '../../lib/adminRoutes';
 
 export default function AdminLayout() {
   const { user, checking, logout } = useAuth();
   const { t, toggleLang } = useLanguage();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const timer = setTimeout(() => {
+      void warmCoreAdminRoutes(location.pathname);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [user, location.pathname]);
 
   const NAV_ITEMS = [
     { to: '/admin', label: t('adminNavDashboard'), icon: LayoutDashboard, end: true },
@@ -76,6 +86,8 @@ export default function AdminLayout() {
               to={item.to}
               end={item.end}
               onClick={() => setSidebarOpen(false)}
+              onMouseEnter={() => prefetchAdminRoute(item.to)}
+              onFocus={() => prefetchAdminRoute(item.to)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
                   isActive
@@ -159,7 +171,15 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="py-16 flex justify-center" role="status" aria-label="Loading">
+                <div className="w-7 h-7 rounded-full border-2 border-sand border-t-terracotta animate-spin" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

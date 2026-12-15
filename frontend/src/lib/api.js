@@ -28,6 +28,14 @@ export function setCustomerToken(token) {
   }
 }
 
+export function peekApiCache(path) {
+  return responseCache.get(path)?.data ?? null;
+}
+
+export function setApiCache(path, data) {
+  responseCache.set(path, { data, ts: Date.now() });
+}
+
 export function invalidateApiCache(prefix = '') {
   if (!prefix) {
     responseCache.clear();

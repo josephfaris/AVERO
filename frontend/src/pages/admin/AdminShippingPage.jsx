@@ -2,7 +2,13 @@ import { CheckCircle2, Plus, Save, Search, Trash2, Truck, X } from 'lucide-react
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useStore } from '../../context/StoreContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
 
 const EMPTY_ZONE = {
   governorate: '',
@@ -16,22 +22,26 @@ const EMPTY_ZONE = {
 export default function AdminShippingPage() {
   const { refreshStore } = useStore();
   const { lang, t } = useLanguage();
-  const [zones, setZones] = useState([]);
+  const [zones, setZones] = useState(() => peekApiCache('/api/admin/shipping-zones') || []);
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/shipping-zones'));
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [newZone, setNewZone] = useState(EMPTY_ZONE);
   const [modalError, setModalError] = useState('');
 
-  const loadZones = useCallback(async () => {
-    setLoading(true);
+  const loadZones = useCallback(async (force = false) => {
+    const cached = !force ? peekApiCache('/api/admin/shipping-zones') : null;
+    if (cached) {
+      setZones(Array.isArray(cached) ? cached : []);
+      setLoading(false);
+    }
     try {
-      const list = await apiRequest('/api/admin/shipping-zones');
+      const list = await cachedApiRequest('/api/admin/shipping-zones', { ttlMs: 60000, force });
       setZones(Array.isArray(list) ? list : []);
     } catch {
-      setZones([]);
+      if (!cached) setZones([]);
     } finally {
       setLoading(false);
     }
@@ -71,7 +81,9 @@ export default function AdminShippingPage() {
           })),
         },
       });
-      setZones(Array.isArray(updated) ? updated : zones);
+      const nextZones = Array.isArray(updated) ? updated : zones;
+      setZones(nextZones);
+      setApiCache('/api/admin/shipping-zones', nextZones);
       await refreshStore(true);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
@@ -90,9 +102,10 @@ export default function AdminShippingPage() {
         method: 'POST',
         body: newZone,
       });
+      invalidateApiCache('/api/admin/shipping-zones');
       setModalOpen(false);
       setNewZone(EMPTY_ZONE);
-      await loadZones();
+      await loadZones(true);
       await refreshStore(true);
     } catch (err) {
       setModalError(err.message || 'Could not create shipping zone.');
@@ -103,7 +116,9 @@ export default function AdminShippingPage() {
     if (!window.confirm(`Delete shipping zone "${zone.governorate}"?`)) return;
     try {
       await apiRequest(`/api/admin/shipping-zones/${zone.id}`, { method: 'DELETE' });
-      setZones((prev) => prev.filter((z) => z.id !== zone.id));
+      const nextZones = zones.filter((z) => z.id !== zone.id);
+      setZones(nextZones);
+      setApiCache('/api/admin/shipping-zones', nextZones);
       await refreshStore(true);
     } catch (err) {
       alert(err.message || 'Delete failed.');

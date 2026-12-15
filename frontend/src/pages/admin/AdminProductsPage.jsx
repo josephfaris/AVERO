@@ -1,7 +1,13 @@
 import { Edit3, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
 
 const EMPTY_FORM = {
   category_id: '',
@@ -42,10 +48,12 @@ function formatColorsText(colors) {
 
 export default function AdminProductsPage() {
   const { t, loc, formatPrice } = useLanguage();
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState(() => peekApiCache('/api/admin/products') || []);
+  const [categories, setCategories] = useState(() => peekApiCache('/api/admin/categories') || []);
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/products'));
+  const [refreshing, setRefreshing] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -54,25 +62,79 @@ export default function AdminProductsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [prods, cats] = await Promise.all([
-        apiRequest(`/api/admin/products${search ? `?search=${encodeURIComponent(search)}` : ''}`),
-        apiRequest('/api/admin/categories'),
-      ]);
-      setProducts(prods);
-      setCategories(cats);
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
   }, [search]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    cachedApiRequest('/api/admin/categories', { ttlMs: 60000 })
+      .then((cats) => {
+        if (active && Array.isArray(cats)) setCategories(cats);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const productsUrl = debouncedSearch
+    ? `/api/admin/products?search=${encodeURIComponent(debouncedSearch)}`
+    : '/api/admin/products';
+
+  const loadProducts = useCallback(
+    async (force = false) => {
+      const cached = !force ? peekApiCache(productsUrl) : null;
+      if (cached) {
+        setProducts(cached);
+        setLoading(false);
+      } else {
+        setLoading((prev) => prev && products.length === 0);
+        setRefreshing(true);
+      }
+
+      try {
+        const prods = await cachedApiRequest(productsUrl, { ttlMs: 45000, force });
+        setProducts(Array.isArray(prods) ? prods : []);
+      } catch {
+        // ignore
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [productsUrl, products.length]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const cached = peekApiCache(productsUrl);
+    if (cached) {
+      setProducts(cached);
+      setLoading(false);
+    } else if (products.length === 0) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+
+    cachedApiRequest(productsUrl, { ttlMs: 45000 })
+      .then((prods) => {
+        if (active) setProducts(Array.isArray(prods) ? prods : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [productsUrl]);
 
   const openCreateModal = () => {
     setEditing(null);
@@ -223,8 +285,11 @@ export default function AdminProductsPage() {
         isFormData: true,
       });
 
+      invalidateApiCache('/api/admin/products');
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/home');
       setModalOpen(false);
-      await loadData();
+      await loadProducts(true);
     } catch (err) {
       setError(err.message || 'Could not save product.');
     } finally {
@@ -236,7 +301,12 @@ export default function AdminProductsPage() {
     if (!window.confirm(`Delete "${product.name}"?`)) return;
     try {
       await apiRequest(`/api/admin/products/${product.id}`, { method: 'DELETE' });
-      setProducts((prev) => prev.filter((p) => p.id !== product.id));
+      const nextList = products.filter((p) => p.id !== product.id);
+      setProducts(nextList);
+      invalidateApiCache('/api/admin/products');
+      setApiCache(productsUrl, nextList);
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/home');
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }
@@ -285,7 +355,7 @@ export default function AdminProductsPage() {
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-sand/70">
+            <tbody className={`divide-y divide-sand/70 transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-cocoa">
@@ -300,6 +370,8 @@ export default function AdminProductsPage() {
                         <img
                           src={product.images?.[0] || '/images/wearable-blanket.jpg'}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="w-12 h-12 rounded-xl object-cover bg-cream border border-sand shrink-0"
                         />
                         <div>

@@ -2,7 +2,7 @@ import { AlertTriangle, Clock, DollarSign, Package, ShoppingCart } from 'lucide-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import { cachedApiRequest, peekApiCache } from '../../lib/api';
 
 const STATUS_BADGE = {
   pending: 'bg-amber-100 text-amber-800',
@@ -14,14 +14,22 @@ const STATUS_BADGE = {
 
 export default function AdminDashboardPage() {
   const { t, loc, formatPrice, translateGov, translateStatus } = useLanguage();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => peekApiCache('/api/admin/dashboard'));
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/dashboard'));
 
   useEffect(() => {
-    apiRequest('/api/admin/dashboard')
-      .then(setData)
+    let active = true;
+    cachedApiRequest('/api/admin/dashboard', { ttlMs: 30000 })
+      .then((res) => {
+        if (active) setData(res);
+      })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {

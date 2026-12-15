@@ -1,33 +1,69 @@
 import { Check, EyeOff, Search, Star, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
+
+function buildReviewsUrl(status, search) {
+  const params = new URLSearchParams();
+  if (status && status !== 'all') params.set('status', status);
+  if (search) params.set('search', search);
+  const qs = params.toString();
+  return qs ? `/api/admin/reviews?${qs}` : '/api/admin/reviews';
+}
 
 export default function AdminReviewsPage() {
   const { t, loc } = useLanguage();
-  const [reviews, setReviews] = useState([]);
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const loadReviews = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (status !== 'all') params.set('status', status);
-      if (search.trim()) params.set('search', search.trim());
-      const res = await apiRequest(`/api/admin/reviews?${params.toString()}`);
-      setReviews(res.data || []);
-    } catch {
-      setReviews([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [status, search]);
+  const reviewsUrl = buildReviewsUrl(status, debouncedSearch);
+
+  const [reviews, setReviews] = useState(() => peekApiCache(reviewsUrl)?.data || []);
+  const [loading, setLoading] = useState(() => !peekApiCache(reviewsUrl));
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+    const cached = peekApiCache(reviewsUrl);
+    if (cached) {
+      setReviews(cached.data || []);
+      setLoading(false);
+    } else if (reviews.length === 0) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+
+    cachedApiRequest(reviewsUrl, { ttlMs: 30000 })
+      .then((res) => {
+        if (active) setReviews(res.data || []);
+      })
+      .catch(() => {
+        if (active && !cached) setReviews([]);
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reviewsUrl]);
 
   const handleToggleApprove = async (review) => {
     try {
@@ -35,7 +71,18 @@ export default function AdminReviewsPage() {
         method: 'PATCH',
         body: { is_approved: !review.is_approved },
       });
-      setReviews((prev) => prev.map((r) => (r.id === review.id ? updated : r)));
+      const nextList =
+        status !== 'all'
+          ? reviews.filter((r) => r.id !== review.id)
+          : reviews.map((r) => (r.id === review.id ? updated : r));
+      setReviews(nextList);
+      const prevCached = peekApiCache(reviewsUrl);
+      invalidateApiCache('/api/admin/reviews');
+      if (prevCached) {
+        setApiCache(reviewsUrl, { ...prevCached, data: nextList });
+      }
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/home');
     } catch (err) {
       alert(err.message || 'Could not update review.');
     }
@@ -45,7 +92,15 @@ export default function AdminReviewsPage() {
     if (!window.confirm(`Delete review by "${review.author_name}"?`)) return;
     try {
       await apiRequest(`/api/admin/reviews/${review.id}`, { method: 'DELETE' });
-      setReviews((prev) => prev.filter((r) => r.id !== review.id));
+      const nextList = reviews.filter((r) => r.id !== review.id);
+      setReviews(nextList);
+      const prevCached = peekApiCache(reviewsUrl);
+      invalidateApiCache('/api/admin/reviews');
+      if (prevCached) {
+        setApiCache(reviewsUrl, { ...prevCached, data: nextList });
+      }
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/home');
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }
@@ -102,7 +157,7 @@ export default function AdminReviewsPage() {
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-sand/70">
+            <tbody className={`divide-y divide-sand/70 transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-cocoa">

@@ -10,6 +10,7 @@ import { WishlistProvider } from './context/WishlistContext';
 import HomePage from './pages/HomePage';
 import ProductDetailPage from './pages/ProductDetailPage';
 import ShopPage from './pages/ShopPage';
+import { adminChunkLoaders } from './lib/adminRoutes';
 
 // Admin panel and less-visited pages load on demand so the storefront opens faster on mobile.
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
@@ -20,15 +21,15 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
-const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage'));
-const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage'));
-const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminCategoriesPage = lazy(adminChunkLoaders['/admin/categories']);
+const AdminCouponsPage = lazy(adminChunkLoaders['/admin/coupons']);
+const AdminDashboardPage = lazy(adminChunkLoaders['/admin']);
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
-const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
-const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage'));
-const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage'));
-const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
-const AdminShippingPage = lazy(() => import('./pages/admin/AdminShippingPage'));
+const AdminOrdersPage = lazy(adminChunkLoaders['/admin/orders']);
+const AdminProductsPage = lazy(adminChunkLoaders['/admin/products']);
+const AdminReviewsPage = lazy(adminChunkLoaders['/admin/reviews']);
+const AdminSettingsPage = lazy(adminChunkLoaders['/admin/settings']);
+const AdminShippingPage = lazy(adminChunkLoaders['/admin/shipping']);
 
 function PageLoader() {
   return (

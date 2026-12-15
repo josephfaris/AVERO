@@ -1,7 +1,13 @@
 import { Edit3, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiRequest } from '../../lib/api';
+import {
+  apiRequest,
+  cachedApiRequest,
+  invalidateApiCache,
+  peekApiCache,
+  setApiCache,
+} from '../../lib/api';
 
 const EMPTY_CATEGORY = {
   name: '',
@@ -14,29 +20,35 @@ const EMPTY_CATEGORY = {
 
 export default function AdminCategoriesPage() {
   const { t, loc } = useLanguage();
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState(() => peekApiCache('/api/admin/categories') || []);
+  const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/categories'));
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_CATEGORY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const loadCategories = async () => {
-    setLoading(true);
+  const loadCategories = useCallback(async (force = false) => {
+    const cached = !force ? peekApiCache('/api/admin/categories') : null;
+    if (cached) {
+      setCategories(cached);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading((prev) => prev);
+    }
     try {
-      const res = await apiRequest('/api/admin/categories');
-      setCategories(res);
+      const res = await cachedApiRequest('/api/admin/categories', { ttlMs: 60000, force });
+      setCategories(Array.isArray(res) ? res : []);
     } catch {
       // ignore
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadCategories();
-  }, []);
+  }, [loadCategories]);
 
   const openCreate = () => {
     setEditing(null);
@@ -75,8 +87,11 @@ export default function AdminCategoriesPage() {
           body: form,
         });
       }
+      invalidateApiCache('/api/admin/categories');
+      invalidateApiCache('/api/admin/products');
+      invalidateApiCache('/api/home');
       setModalOpen(false);
-      await loadCategories();
+      await loadCategories(true);
     } catch (err) {
       setError(err.message || 'Could not save category.');
     } finally {
@@ -88,7 +103,12 @@ export default function AdminCategoriesPage() {
     if (!window.confirm(`Delete category "${cat.name}"?`)) return;
     try {
       await apiRequest(`/api/admin/categories/${cat.id}`, { method: 'DELETE' });
-      setCategories((prev) => prev.filter((c) => c.id !== cat.id));
+      const nextList = categories.filter((c) => c.id !== cat.id);
+      setCategories(nextList);
+      invalidateApiCache('/api/admin/categories');
+      setApiCache('/api/admin/categories', nextList);
+      invalidateApiCache('/api/admin/products');
+      invalidateApiCache('/api/home');
     } catch (err) {
       alert(err.message || 'Could not delete category.');
     }
@@ -126,6 +146,8 @@ export default function AdminCategoriesPage() {
                 <img
                   src={cat.image || '/images/wearable-blanket.jpg'}
                   alt={cat.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-16 h-16 rounded-xl object-cover bg-cream border border-sand shrink-0"
                 />
                 <div className="min-w-0 flex-1">
