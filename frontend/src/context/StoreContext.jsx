@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { cachedApiRequest, invalidateApiCache } from '../lib/api';
 
 const StoreContext = createContext(null);
-const STORE_CACHE_KEY = 'warmnest_store_bootstrap_v1';
+const STORE_CACHE_KEY = 'avero_store_bootstrap_v2';
 
 const DEFAULT_CONFIG = {
-  store_name: 'WarmNest',
+  store_name: 'Avero',
   announcement_text: 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available',
   announcement_text_ar: 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
   free_shipping_threshold: 2000,
@@ -49,6 +49,9 @@ export function StoreProvider({ children }) {
   const [categories, setCategories] = useState(() =>
     Array.isArray(initialCache?.categories) ? initialCache.categories : []
   );
+  const [shippingZones, setShippingZones] = useState(() =>
+    Array.isArray(initialCache?.shippingZones) ? initialCache.shippingZones : []
+  );
   const [homeData, setHomeData] = useState(() => ({
     ...EMPTY_HOME,
     ...(initialCache?.homeData || {}),
@@ -63,6 +66,7 @@ export function StoreProvider({ children }) {
       const data = await cachedApiRequest('/api/home', { ttlMs: 30000, force });
       const nextConfig = { ...DEFAULT_CONFIG, ...(data.config || {}) };
       const nextCategories = Array.isArray(data.categories) ? data.categories : [];
+      const nextZones = Array.isArray(data.shipping_zones) ? data.shipping_zones : [];
       const nextHomeData = {
         bestsellers: Array.isArray(data.bestsellers) ? data.bestsellers : [],
         featured: Array.isArray(data.featured) ? data.featured : [],
@@ -70,10 +74,12 @@ export function StoreProvider({ children }) {
       };
       setConfig(nextConfig);
       setCategories(nextCategories);
+      setShippingZones(nextZones);
       setHomeData(nextHomeData);
       writeBootstrapCache({
         config: nextConfig,
         categories: nextCategories,
+        shippingZones: nextZones,
         homeData: nextHomeData,
       });
     } catch {
@@ -88,7 +94,9 @@ export function StoreProvider({ children }) {
   }, [refreshStore]);
 
   return (
-    <StoreContext.Provider value={{ config, categories, homeData, loading, refreshStore }}>
+    <StoreContext.Provider
+      value={{ config, categories, shippingZones, homeData, loading, refreshStore }}
+    >
       {children}
     </StoreContext.Provider>
   );

@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordResetMail;
 use App\Models\CustomerAddress;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +36,7 @@ class CustomerAuthController extends Controller
             'is_admin' => false,
         ]);
 
-        $token = $user->createToken('warmnest-customer')->plainTextToken;
+        $token = $user->createToken('avero-customer', ['customer'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
@@ -56,7 +59,7 @@ class CustomerAuthController extends Controller
             ], 401);
         }
 
-        $token = $user->createToken('warmnest-customer')->plainTextToken;
+        $token = $user->createToken('avero-customer', ['customer'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
@@ -142,13 +145,90 @@ class CustomerAuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('warmnest-customer')->plainTextToken;
+        $token = $user->createToken('avero-customer', ['customer'])->plainTextToken;
 
         return response()->json([
             'token' => $token,
             'user' => $this->serializeUser($user->fresh()),
             'is_new_user' => $isNewUser,
         ], $isNewUser ? 201 : 200);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::query()->where('email', $email)->first();
+
+        $responsePayload = [
+            'message' => 'If an account exists for that email, we have sent a password reset link.',
+        ];
+
+        if ($user) {
+            $plainToken = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                [
+                    'token' => Hash::make($plainToken),
+                    'created_at' => now(),
+                ]
+            );
+
+            $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
+            $resetUrl = $frontendUrl.'/reset-password?token='.urlencode($plainToken).'&email='.urlencode($email);
+
+            Mail::to($user->email)->queue(new PasswordResetMail($user, $resetUrl));
+
+            if (app()->isLocal() && config('mail.default') === 'log') {
+                $responsePayload['dev_reset_url'] = $resetUrl;
+            }
+        }
+
+        return response()->json($responsePayload);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (
+            ! $record
+            || ! $record->created_at
+            || Carbon::parse($record->created_at)->addMinutes(60)->isPast()
+            || ! Hash::check($validated['token'], $record->token)
+        ) {
+            return response()->json([
+                'message' => 'This password reset link is invalid or has expired.',
+            ], 422);
+        }
+
+        $user = User::query()->where('email', $email)->first();
+        if (! $user) {
+            return response()->json([
+                'message' => 'This password reset link is invalid or has expired.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+        $user->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Your password has been reset successfully. You can now sign in.',
+        ]);
     }
 
     public function logout(Request $request): JsonResponse

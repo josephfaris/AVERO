@@ -25,7 +25,7 @@ class AdminAuthController extends Controller
             ], 401);
         }
 
-        $token = $user->createToken('warmnest-admin')->plainTextToken;
+        $token = $user->createToken('avero-admin', ['admin'])->plainTextToken;
 
         return response()->json([
             'token' => $token,

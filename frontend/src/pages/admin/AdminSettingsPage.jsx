@@ -1,5 +1,6 @@
-import { CheckCircle2, Mail, Save } from 'lucide-react';
+import { CheckCircle2, Mail, Save, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useStore } from '../../context/StoreContext';
 import { apiRequest } from '../../lib/api';
@@ -8,8 +9,8 @@ export default function AdminSettingsPage() {
   const { refreshStore } = useStore();
   const { t } = useLanguage();
   const [form, setForm] = useState({
-    store_name: 'WarmNest',
-    admin_order_email: 'admin@warmnest.com',
+    store_name: 'Avero',
+    admin_order_email: 'admin@avero.com',
     free_shipping_threshold: 2000,
     shipping_fee: 85,
     announcement_text: '',
@@ -66,7 +67,7 @@ export default function AdminSettingsPage() {
         <div className="text-xs sm:text-sm text-espresso space-y-1">
           <p className="font-bold">How Order Email Notifications Work</p>
           <p className="text-cocoa leading-relaxed">
-            Every time a customer places an order, WarmNest sends an HTML order summary to the{' '}
+            Every time a customer places an order, Avero sends an HTML order summary to the{' '}
             <strong>Admin Order Notification Email</strong> below. In local development (
             <code className="px-1 py-0.5 bg-white rounded border border-amber-200">MAIL_MAILER=log</code>
             ), emails are written to <code className="px-1 py-0.5 bg-white rounded">storage/logs/laravel.log</code>.
@@ -123,7 +124,7 @@ export default function AdminSettingsPage() {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
-              Flat Shipping Fee (EGP) *
+              Default Fallback Shipping Fee (EGP) *
             </label>
             <input
               type="number"
@@ -133,6 +134,14 @@ export default function AdminSettingsPage() {
               onChange={(e) => setForm({ ...form, shipping_fee: Number(e.target.value) })}
               className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
             />
+            <p className="text-[11px] text-cocoa mt-1">{t('defaultFallbackFeeNote')}</p>
+            <Link
+              to="/admin/shipping"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-terracotta hover:underline mt-1.5"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              {t('managePerGovRates')} &rarr;
+            </Link>
           </div>
         </div>
 

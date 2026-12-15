@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const CartContext = createContext(null);
-const CART_STORAGE_KEY = 'warmnest_cart_v2';
+const CART_STORAGE_KEY = 'avero_cart_v2';
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(() => {
     try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY) || localStorage.getItem('warmnest_cart_v1');
+      const saved = localStorage.getItem(CART_STORAGE_KEY) || localStorage.getItem('avero_cart_v1');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];

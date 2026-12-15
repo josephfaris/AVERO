@@ -8,7 +8,7 @@ import {
 } from '../i18n/translations';
 
 const LanguageContext = createContext(null);
-const LANG_STORAGE_KEY = 'warmnest_lang';
+const LANG_STORAGE_KEY = 'avero_lang';
 
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {

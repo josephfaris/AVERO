@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Your WarmNest Order {{ $order->order_number }}</title>
+    <title>Your Avero Order {{ $order->order_number }}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#FAF7F2;font-family:Arial,Helvetica,sans-serif;color:#1E1916;">
     <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF7F2;padding:32px 16px;">
@@ -11,7 +11,7 @@
                 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #EAE2D6;">
                     <tr>
                         <td style="background-color:#C45D3E;padding:24px 28px;color:#FFFFFF;">
-                            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;">WarmNest</div>
+                            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;">Avero</div>
                             <h1 style="margin:6px 0 0;font-size:22px;font-weight:700;">Thank you, {{ $order->customer_name }}!</h1>
                         </td>
                     </tr>

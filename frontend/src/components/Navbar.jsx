@@ -1,14 +1,16 @@
-import { Globe, Menu, Search, ShoppingBag, Truck, User, X } from 'lucide-react';
+import { Globe, Heart, Menu, Search, ShoppingBag, Truck, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import { useWishlist } from '../context/WishlistContext';
 
 export default function Navbar() {
   const { config, categories, loading } = useStore();
   const { cartCount, openCart } = useCart();
+  const { wishlistCount } = useWishlist();
   const { customer } = useCustomerAuth();
   const { lang, toggleLang, t, loc } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -52,10 +54,10 @@ export default function Navbar() {
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2 shrink-0 group">
             <span className="w-8 h-8 rounded-full bg-terracotta text-white flex items-center justify-center font-serif font-bold text-lg shadow-sm group-hover:bg-terracotta-dark transition">
-              W
+              A
             </span>
             <span className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-espresso">
-              {config.store_name || 'WarmNest'}
+              {config.store_name || 'Avero'}
             </span>
           </Link>
 
@@ -130,6 +132,19 @@ export default function Navbar() {
               <span>{customer ? customer.name?.split(' ')[0] : t('navSignIn')}</span>
             </Link>
 
+            <Link
+              to="/wishlist"
+              aria-label={t('navWishlist')}
+              className="relative p-2 rounded-full text-espresso hover:bg-sand/60 transition"
+            >
+              <Heart className="w-5 h-5" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -end-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-espresso text-cream text-[10px] font-bold flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
             <button
               type="button"
               onClick={openCart}
@@ -188,10 +203,10 @@ export default function Navbar() {
             <div className="p-5 border-b border-sand flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-full bg-terracotta text-white flex items-center justify-center font-serif font-bold">
-                  W
+                  A
                 </span>
                 <span className="font-serif text-xl font-bold text-espresso">
-                  {config.store_name || 'WarmNest'}
+                  {config.store_name || 'Avero'}
                 </span>
               </div>
               <button
@@ -270,6 +285,21 @@ export default function Navbar() {
                   {customer
                     ? `${t('navMyAccount')} (${customer.name?.split(' ')[0]})`
                     : t('navSignInRegister')}
+                </Link>
+                <Link
+                  to="/wishlist"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold text-espresso hover:bg-sand/60"
+                >
+                  <span className="flex items-center gap-2">
+                    <Heart className="w-4 h-4 text-terracotta" />
+                    {t('navWishlist')}
+                  </span>
+                  {wishlistCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta text-xs font-bold">
+                      {wishlistCount}
+                    </span>
+                  )}
                 </Link>
                 <Link
                   to="/track-order"

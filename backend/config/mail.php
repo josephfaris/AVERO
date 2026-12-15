@@ -96,10 +96,10 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'orders@warmnest.store'),
-        'name' => env('MAIL_FROM_NAME', 'WarmNest Store'),
+        'address' => env('MAIL_FROM_ADDRESS', 'orders@avero.store'),
+        'name' => env('MAIL_FROM_NAME', 'Avero Store'),
     ],
 
-    'admin_address' => env('ADMIN_ORDER_EMAIL', 'admin@warmnest.com'),
+    'admin_address' => env('ADMIN_ORDER_EMAIL', 'admin@avero.com'),
 
 ];

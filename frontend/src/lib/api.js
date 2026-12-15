@@ -1,5 +1,5 @@
-const ADMIN_TOKEN_KEY = 'warmnest_admin_token';
-const CUSTOMER_TOKEN_KEY = 'warmnest_customer_token';
+const ADMIN_TOKEN_KEY = 'avero_admin_token';
+const CUSTOMER_TOKEN_KEY = 'avero_customer_token';
 
 const responseCache = new Map();
 const inFlightRequests = new Map();

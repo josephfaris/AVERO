@@ -10,6 +10,7 @@ import {
   ShoppingCart,
   Star,
   Tag,
+  Truck,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,6 +30,7 @@ export default function AdminLayout() {
     { to: '/admin/categories', label: t('adminNavCategories'), icon: FolderTree },
     { to: '/admin/coupons', label: t('adminNavCoupons'), icon: Tag },
     { to: '/admin/reviews', label: t('adminNavReviews'), icon: Star },
+    { to: '/admin/shipping', label: t('adminNavShipping'), icon: Truck },
     { to: '/admin/settings', label: t('adminNavSettings'), icon: Settings },
   ];
 
@@ -49,10 +51,10 @@ export default function AdminLayout() {
       <div className="p-5 border-b border-white/10 flex items-center justify-between">
         <Link to="/admin" className="flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-terracotta text-white flex items-center justify-center font-serif font-bold">
-            W
+            A
           </span>
           <div>
-            <div className="font-serif text-lg font-bold text-white leading-none">WarmNest</div>
+            <div className="font-serif text-lg font-bold text-white leading-none">Avero</div>
             <div className="text-[11px] text-cream/60 mt-0.5">{t('adminConsole')}</div>
           </div>
         </Link>

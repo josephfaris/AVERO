@@ -1,8 +1,10 @@
-import { LogOut, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
+import { Heart, LogOut, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import ProductCard from '../components/ProductCard';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useWishlist } from '../context/WishlistContext';
 import { EGYPT_GOVERNORATES, apiRequest } from '../lib/api';
 
 const STATUS_BADGE = {
@@ -24,6 +26,7 @@ const EMPTY_ADDRESS = {
 
 export default function AccountPage() {
   const { customer, checking, logout, updateProfile } = useCustomerAuth();
+  const { wishlistProducts } = useWishlist();
   const { t, formatPrice, translateGov, translateStatus, translateColor, translateSize } =
     useLanguage();
   const [tab, setTab] = useState('orders');
@@ -165,7 +168,7 @@ export default function AccountPage() {
             />
           ) : (
             <div className="w-14 h-14 rounded-2xl bg-terracotta text-white flex items-center justify-center font-serif text-2xl font-bold shrink-0">
-              {customer.name?.charAt(0)?.toUpperCase() || 'W'}
+              {customer.name?.charAt(0)?.toUpperCase() || 'A'}
             </div>
           )}
           <div>
@@ -189,6 +192,7 @@ export default function AccountPage() {
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-6">
         {[
           { id: 'orders', label: t('myOrdersTab'), icon: Package },
+          { id: 'wishlist', label: `${t('navWishlist')} (${wishlistProducts.length})`, icon: Heart },
           { id: 'addresses', label: t('savedAddressesTab'), icon: MapPin },
           { id: 'profile', label: t('profileTab'), icon: User },
         ].map((item) => {
@@ -226,7 +230,7 @@ export default function AccountPage() {
                 to="/shop"
                 className="inline-block px-6 py-3 rounded-xl bg-terracotta text-white text-sm font-semibold"
               >
-                {t('shopWarmNest')}
+                {t('shopAvero')}
               </Link>
             </div>
           ) : (
@@ -286,6 +290,33 @@ export default function AccountPage() {
                 </div>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {/* Wishlist Tab */}
+      {tab === 'wishlist' && (
+        <div>
+          {wishlistProducts.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-sand p-10 text-center">
+              <Heart className="w-8 h-8 text-terracotta mx-auto mb-3" />
+              <p className="font-serif text-xl font-bold text-espresso mb-2">
+                {t('wishlistEmptyTitle')}
+              </p>
+              <p className="text-sm text-cocoa mb-5">{t('wishlistEmptyDesc')}</p>
+              <Link
+                to="/shop"
+                className="inline-block px-6 py-3 rounded-xl bg-terracotta text-white text-sm font-semibold"
+              >
+                {t('browseWarmers')}
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {wishlistProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
           )}
         </div>
       )}

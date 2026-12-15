@@ -10,7 +10,11 @@ class EnsureIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() || ! $request->user()->is_admin) {
+        $user = $request->user();
+
+        // Admin routes need an admin account AND a token issued by the admin login.
+        // Customer tokens (including Google sign-in) never unlock the admin panel.
+        if (! $user || ! $user->is_admin || ! $user->tokenCan('admin')) {
             return response()->json([
                 'message' => 'Unauthorized. Admin access is required.',
             ], 403);

@@ -14,27 +14,30 @@ use App\Models\User;
 use App\Support\StorefrontCache;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $adminEmail = strtolower(trim((string) config('app.seed.admin_email', 'admin@avero.com')));
+
         User::query()->updateOrCreate(
-            ['email' => 'admin@warmnest.com'],
+            ['email' => $adminEmail],
             [
-                'name' => 'WarmNest Admin',
+                'name' => 'Avero Admin',
                 'phone' => '01000000000',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make($this->seedPassword('app.seed.admin_password', 'SEED_ADMIN_PASSWORD', $adminEmail)),
                 'is_admin' => true,
             ]
         );
 
         $customer = User::query()->updateOrCreate(
-            ['email' => 'customer@warmnest.com'],
+            ['email' => 'customer@avero.com'],
             [
                 'name' => 'Mariam Tarek',
                 'phone' => '01012345678',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make($this->seedPassword('app.seed.customer_password', 'SEED_CUSTOMER_PASSWORD', 'customer@avero.com')),
                 'is_admin' => false,
             ]
         );
@@ -60,8 +63,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $settings = [
-            'store_name' => 'WarmNest',
-            'admin_order_email' => 'admin@warmnest.com',
+            'store_name' => 'Avero',
+            'admin_order_email' => $adminEmail,
             'free_shipping_threshold' => '2000',
             'shipping_fee' => '85',
             'announcement_text' => 'Free Shipping across Egypt on orders over 2,000 EGP • Use WARM15 for 15% off',
@@ -468,7 +471,7 @@ class DatabaseSeeder extends Seeder
 
                 $colorCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $combo['color']) ?: 'DEF', 0, 3));
                 $sizeCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $combo['size']) ?: 'OS', 0, 4));
-                $skuBase = sprintf('WN-%02d-%s-%s', $product->id, $colorCode, $sizeCode);
+                $skuBase = sprintf('AV-%02d-%s-%s', $product->id, $colorCode, $sizeCode);
                 $sku = $skuBase;
                 $suffix = 2;
                 while (isset($usedSkus[$sku])) {
@@ -497,11 +500,11 @@ class DatabaseSeeder extends Seeder
         // Sample Orders (first linked to seeded customer with promo code)
         $sampleOrders = [
             [
-                'order_number' => 'WN-20261210-1001',
+                'order_number' => 'AV-20261210-1001',
                 'user_id' => $customer->id,
                 'customer_name' => 'Mariam Tarek',
                 'customer_phone' => '01012345678',
-                'customer_email' => 'customer@warmnest.com',
+                'customer_email' => 'customer@avero.com',
                 'governorate' => 'Cairo',
                 'address' => '14 El-Thawra St, Heliopolis, Apt 6',
                 'notes' => 'Please call before delivery.',
@@ -513,7 +516,7 @@ class DatabaseSeeder extends Seeder
                 ],
             ],
             [
-                'order_number' => 'WN-20261209-1002',
+                'order_number' => 'AV-20261209-1002',
                 'user_id' => null,
                 'customer_name' => 'Karim Abdelrahman',
                 'customer_phone' => '01198765432',
@@ -528,7 +531,7 @@ class DatabaseSeeder extends Seeder
                 ],
             ],
             [
-                'order_number' => 'WN-20261207-1003',
+                'order_number' => 'AV-20261207-1003',
                 'user_id' => null,
                 'customer_name' => 'Salma Hassan',
                 'customer_phone' => '01234567890',
@@ -701,6 +704,29 @@ class DatabaseSeeder extends Seeder
             $p->recalculateRatingStats();
         }
 
+        $this->call(ShippingZoneSeeder::class);
+
         StorefrontCache::flush();
+    }
+
+    /**
+     * Local development keeps the easy demo password; any other environment uses the
+     * password from .env, or a random one that is printed once so it never ships in code.
+     */
+    private function seedPassword(string $configKey, string $envHint, string $email): string
+    {
+        $fromConfig = (string) config($configKey, '');
+        if ($fromConfig !== '') {
+            return $fromConfig;
+        }
+
+        if (app()->environment('local', 'testing')) {
+            return 'password123';
+        }
+
+        $generated = Str::password(16);
+        $this->command?->warn("Generated password for {$email}: {$generated} (set {$envHint} in .env to choose your own)");
+
+        return $generated;
     }
 }

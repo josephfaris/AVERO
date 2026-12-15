@@ -1,11 +1,14 @@
-import { ShoppingBag, Star } from 'lucide-react';
+import { Heart, ShoppingBag, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useWishlist } from '../context/WishlistContext';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const { isWished, toggleWishlist } = useWishlist();
   const { t, loc, formatPrice, translateColor } = useLanguage();
+  const wished = isWished(product.id);
 
   const productName = loc(product, 'name');
   const categoryName = product.category ? loc(product.category, 'name') : t('warmersFallback');
@@ -43,6 +46,24 @@ export default function ProductCard({ product }) {
             </span>
           )}
         </div>
+
+        {/* Wishlist Heart */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleWishlist(product);
+          }}
+          aria-label={wished ? t('removeFromWishlist') : t('saveToWishlist')}
+          className={`absolute top-2.5 end-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm border transition shadow-xs ${
+            wished
+              ? 'bg-terracotta text-white border-terracotta'
+              : 'bg-white/90 text-espresso border-sand hover:text-terracotta'
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${wished ? 'fill-current' : ''}`} />
+        </button>
 
         {/* Out of stock badge */}
         {product.stock <= 0 && (

@@ -116,7 +116,7 @@ class AdminProductController extends Controller
 
         $baseSlug = Str::slug($validated['slug'] ?? $validated['name']);
         if ($baseSlug === '') {
-            $baseSlug = 'warmnest-product';
+            $baseSlug = 'avero-product';
         }
         $slug = $this->uniqueSlug($baseSlug, $existing?->id);
 
@@ -284,7 +284,7 @@ class AdminProductController extends Controller
     {
         $colorCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $color) ?: 'DEF', 0, 3));
         $sizeCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $size) ?: 'OS', 0, 4));
-        $base = sprintf('WN-%02d-%s-%s', $productId, $colorCode, $sizeCode);
+        $base = sprintf('AV-%02d-%s-%s', $productId, $colorCode, $sizeCode);
 
         return $this->uniqueVariantSku($base, $ignoreVariantId);
     }

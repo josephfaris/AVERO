@@ -9,9 +9,9 @@ import { EGYPT_GOVERNORATES, apiRequest } from '../lib/api';
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
-  const { config } = useStore();
+  const { config, shippingZones } = useStore();
   const { customer } = useCustomerAuth();
-  const { t, formatPrice, translateGov, translateColor, translateSize } = useLanguage();
+  const { lang, t, formatPrice, translateGov, translateColor, translateSize } = useLanguage();
 
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
@@ -84,9 +84,30 @@ export default function CheckoutPage() {
       });
   }, [subtotal, appliedCoupon]);
 
+  useEffect(() => {
+    if (
+      Array.isArray(shippingZones) &&
+      shippingZones.length > 0 &&
+      !shippingZones.some((z) => z.governorate === form.governorate)
+    ) {
+      setForm((prev) => ({ ...prev, governorate: shippingZones[0].governorate }));
+    }
+  }, [shippingZones, form.governorate]);
+
+  const selectedZone = Array.isArray(shippingZones)
+    ? shippingZones.find((z) => z.governorate === form.governorate) || null
+    : null;
+  const estimatedDeliveryText = selectedZone
+    ? lang === 'ar'
+      ? selectedZone.estimated_days_ar || selectedZone.estimated_days
+      : selectedZone.estimated_days
+    : '';
+
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const threshold = Number(config.free_shipping_threshold || 2000);
-  const baseShipping = Number(config.shipping_fee || 85);
+  const baseShipping = selectedZone
+    ? Number(selectedZone.shipping_fee)
+    : Number(config.shipping_fee || 85);
   const shippingFee = discountedSubtotal >= threshold ? 0 : baseShipping;
   const total = discountedSubtotal + shippingFee;
 
@@ -502,12 +523,24 @@ export default function CheckoutPage() {
                 onChange={(e) => setForm({ ...form, governorate: e.target.value })}
                 className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
               >
-                {EGYPT_GOVERNORATES.map((gov) => (
-                  <option key={gov} value={gov}>
-                    {translateGov(gov)}
-                  </option>
-                ))}
+                {Array.isArray(shippingZones) && shippingZones.length > 0
+                  ? shippingZones.map((zone) => (
+                      <option key={zone.governorate} value={zone.governorate}>
+                        {(lang === 'ar' ? zone.name_ar : zone.governorate)} —{' '}
+                        {formatPrice(zone.shipping_fee)}
+                      </option>
+                    ))
+                  : EGYPT_GOVERNORATES.map((gov) => (
+                      <option key={gov} value={gov}>
+                        {translateGov(gov)}
+                      </option>
+                    ))}
               </select>
+              {estimatedDeliveryText && (
+                <p className="text-[11px] text-cocoa mt-1">
+                  {t('estDelivery')}: <strong className="text-espresso">{estimatedDeliveryText}</strong>
+                </p>
+              )}
             </div>
           </div>
 
@@ -626,7 +659,8 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-cocoa">
                 <span className="inline-flex items-center gap-1.5">
                   <Truck className="w-4 h-4 text-terracotta" />
-                  {t('shippingLbl')}
+                  {t('shippingLbl')} ({translateGov(form.governorate)}
+                  {estimatedDeliveryText ? ` • ${estimatedDeliveryText}` : ''})
                 </span>
                 <span className="font-semibold text-sage">
                   {shippingFee === 0 ? t('freeLbl') : formatPrice(shippingFee)}

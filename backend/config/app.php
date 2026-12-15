@@ -125,4 +125,10 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'seed' => [
+        'admin_email' => env('SEED_ADMIN_EMAIL', 'admin@avero.com'),
+        'admin_password' => env('SEED_ADMIN_PASSWORD'),
+        'customer_password' => env('SEED_CUSTOMER_PASSWORD'),
+    ],
+
 ];

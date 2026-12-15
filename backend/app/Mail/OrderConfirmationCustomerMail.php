@@ -26,7 +26,7 @@ class OrderConfirmationCustomerMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "WarmNest Order Confirmed — {$this->order->order_number}",
+            subject: "Avero Order Confirmed — {$this->order->order_number}",
         );
     }
 

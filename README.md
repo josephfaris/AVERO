@@ -1,4 +1,4 @@
-# WarmNest — Wearable Warmers E-Commerce (React + Laravel)
+# Avero — Wearable Warmers E-Commerce (React + Laravel)
 
 A modern, mobile-first e-commerce store specializing in wearable blanket hoodies, ribbed thermal sets, plush winter homewear, and kids warmers — built with Laravel 11 REST API + React + Vite + Tailwind CSS.
 
@@ -46,12 +46,15 @@ Open your browser at **http://localhost:5173**.
 
 ## Demo Accounts & Promo Codes
 
-- **Admin Panel:** http://localhost:5173/admin
-  - **Email:** `admin@warmnest.com`
-  - **Password:** `password123`
-- **Sample Customer Account:** http://localhost:5173/login
-  - **Email:** `customer@warmnest.com`
-  - **Password:** `password123`
+When `APP_ENV=local`, `php artisan db:seed` creates two demo accounts with the password `password123`
+(the login pages only show these hints while running `npm run dev`):
+
+- **Admin Panel:** http://localhost:5173/admin — `admin@avero.com`
+- **Sample Customer Account:** http://localhost:5173/login — `customer@avero.com`
+
+On any other environment, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` in `backend/.env`
+before seeding. If a password is left empty, the seeder generates a random one and prints it once in the terminal.
+
 - **Sample Promo Codes:**
   - `WARM15` — 15% off orders over 1,000 EGP (capped at 400 EGP)
   - `COZY100` — 100 EGP off orders over 800 EGP
@@ -61,7 +64,7 @@ Open your browser at **http://localhost:5173**.
 
 ## Sign In / Sign Up with Google Setup
 
-WarmNest supports **Sign in with Google** and **Sign up with Google** via Google Identity Services (`POST /api/auth/google` verified server-side against Google `tokeninfo`):
+Avero supports **Sign in with Google** and **Sign up with Google** via Google Identity Services (`POST /api/auth/google` verified server-side against Google `tokeninfo`):
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/apis/credentials) and create an **OAuth 2.0 Client ID** (Application type: **Web application**).
 2. Add `http://localhost:5173` (and your production domain) under **Authorized JavaScript origins**.
@@ -78,6 +81,11 @@ Inside the Admin Panel (`/admin`), you can:
 
 ## Production Readiness (MySQL / PostgreSQL + Queues + Caching)
 
+- **Security checklist before going live:**
+  - Set `CORS_ALLOWED_ORIGINS` (comma-separated) in `backend/.env` to your real storefront domain(s). Only those sites can call the API from a browser.
+  - Set `APP_ENV=production`, `APP_DEBUG=false`, and strong `SEED_*` passwords.
+  - Admin endpoints only accept tokens issued by the admin login (`/api/admin/login`). Customer and Google sign-in tokens never unlock the admin panel, even for admin accounts.
+  - Customer reviews from verified buyers publish instantly; all other reviews wait for approval under **Admin → Reviews**.
 - **Database:** Standard database-agnostic migrations work on **SQLite**, **MySQL 8+**, and **PostgreSQL**. Uncomment the `mysql` or `pgsql` block in `backend/.env.example` when deploying.
 - **Caching:** Storefront `/api/home`, `/api/categories`, and store settings use Laravel cache (`StorefrontCache`) and automatically invalidate on admin edits, orders, or reviews.
 - **Optimization Commands (Production):**
@@ -105,7 +113,7 @@ MAIL_USERNAME="your-gmail@gmail.com"
 MAIL_PASSWORD="your-16-char-app-password"
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS="your-gmail@gmail.com"
-MAIL_FROM_NAME="WarmNest Store"
+MAIL_FROM_NAME="Avero Store"
 ADMIN_ORDER_EMAIL="your-orders-inbox@gmail.com"
 ```
 
@@ -117,9 +125,9 @@ MAIL_PORT=2525
 MAIL_USERNAME="your-mailtrap-username"
 MAIL_PASSWORD="your-mailtrap-password"
 MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS="orders@warmnest.store"
-MAIL_FROM_NAME="WarmNest Store"
-ADMIN_ORDER_EMAIL="admin@warmnest.com"
+MAIL_FROM_ADDRESS="orders@avero.store"
+MAIL_FROM_NAME="Avero Store"
+ADMIN_ORDER_EMAIL="admin@avero.com"
 ```
 
 After editing `backend/.env`, restart `php artisan serve` and `php artisan queue:work` (or run `php artisan config:clear`).

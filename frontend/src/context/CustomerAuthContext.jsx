@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { apiRequest, getCustomerToken, setCustomerToken } from '../lib/api';
 
 const CustomerAuthContext = createContext(null);
-const PROFILE_CACHE_KEY = 'warmnest_customer_profile_v1';
+const PROFILE_CACHE_KEY = 'avero_customer_profile_v1';
 
 function readCachedProfile() {
   try {

@@ -53,7 +53,7 @@ class ReviewController extends Controller
 
         $authorName = ! empty($validated['author_name'])
             ? trim($validated['author_name'])
-            : ($user?->name ?? 'WarmNest Customer');
+            : ($user?->name ?? 'Avero Customer');
 
         $isVerifiedPurchase = false;
         if ($user) {
@@ -75,14 +75,20 @@ class ReviewController extends Controller
             'title' => ! empty($validated['title']) ? trim($validated['title']) : null,
             'comment' => trim($validated['comment']),
             'is_verified_purchase' => $isVerifiedPurchase,
-            'is_approved' => true,
+            // Verified buyers publish instantly; everyone else waits for admin approval (anti-spam).
+            'is_approved' => $isVerifiedPurchase,
         ]);
 
         $product->recalculateRatingStats();
         StorefrontCache::flush();
 
+        $product->refresh();
+
         return response()->json([
-            'message' => 'Thank you for sharing your review!',
+            'message' => $review->is_approved
+                ? 'Thank you for sharing your review!'
+                : 'Thank you! Your review will appear once our team approves it.',
+            'pending_approval' => ! $review->is_approved,
             'review' => $review,
             'rating' => $product->rating,
             'reviews_count' => $product->reviews_count,

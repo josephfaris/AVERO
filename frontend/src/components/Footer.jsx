@@ -15,10 +15,10 @@ export default function Footer() {
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="w-8 h-8 rounded-full bg-terracotta text-white flex items-center justify-center font-serif font-bold text-lg">
-                W
+                A
               </span>
               <span className="font-serif text-2xl font-bold text-white">
-                {config.store_name || 'WarmNest'}
+                {config.store_name || 'Avero'}
               </span>
             </div>
             <p className="text-sm text-cream/70 leading-relaxed">{t('footerDesc')}</p>
@@ -95,7 +95,7 @@ export default function Footer() {
               </a>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-terracotta" />
-                <span>support@warmnest.store</span>
+                <span>support@avero.store</span>
               </div>
               <p className="text-xs text-cream/55 pt-1">{t('footerDailySupport')}</p>
             </div>
@@ -104,7 +104,7 @@ export default function Footer() {
 
         <div className="border-t border-white/10 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-cream/55">
           <span>
-            &copy; {new Date().getFullYear()} {config.store_name || 'WarmNest'}. {t('footerRights')}
+            &copy; {new Date().getFullYear()} {config.store_name || 'Avero'}. {t('footerRights')}
           </span>
           <span>{t('footerTagline')}</span>
         </div>

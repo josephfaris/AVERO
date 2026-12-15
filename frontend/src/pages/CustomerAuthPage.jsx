@@ -175,9 +175,19 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1">
-              {t('passwordLbl')}
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa">
+                {t('passwordLbl')}
+              </label>
+              {mode === 'login' && (
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-terracotta hover:underline"
+                >
+                  {t('forgotPasswordLink')}
+                </Link>
+              )}
+            </div>
             <input
               type="password"
               required
@@ -219,9 +229,9 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
           </button>
         </form>
 
-        {mode === 'login' && (
+        {import.meta.env.DEV && mode === 'login' && (
           <div className="mt-5 pt-4 border-t border-sand text-center text-[11px] text-cocoa">
-            {t('demoCustomer')}: <span className="font-mono">customer@warmnest.com</span> /{' '}
+            {t('demoCustomer')}: <span className="font-mono">customer@avero.com</span> /{' '}
             <span className="font-mono">password123</span>
           </div>
         )}

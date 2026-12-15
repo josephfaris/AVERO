@@ -1,10 +1,11 @@
-import { Check, ChevronDown, Minus, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
+import { Check, ChevronDown, Heart, Minus, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useWishlist } from '../context/WishlistContext';
 import { apiRequest, cachedApiRequest, invalidateApiCache } from '../lib/api';
 
 export default function ProductDetailPage() {
@@ -12,6 +13,7 @@ export default function ProductDetailPage() {
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { customer } = useCustomerAuth();
+  const { isWished, toggleWishlist } = useWishlist();
   const { t, loc, formatPrice, translateColor, translateSize } = useLanguage();
 
   const [product, setProduct] = useState(null);
@@ -188,7 +190,9 @@ export default function ProductDetailPage() {
           author_name: reviewForm.author_name || customer?.name || '',
         },
       });
-      setReviews((prev) => [res.review, ...prev]);
+      if (!res.pending_approval) {
+        setReviews((prev) => [res.review, ...prev]);
+      }
       setReviewSummary(res.summary);
       setProduct((prev) => ({
         ...prev,
@@ -201,7 +205,7 @@ export default function ProductDetailPage() {
         title: '',
         comment: '',
       }));
-      setReviewSuccess(t('reviewSuccess'));
+      setReviewSuccess(res.pending_approval ? t('reviewPending') : t('reviewSuccess'));
       invalidateApiCache(`/api/products/${slug}`);
       invalidateApiCache('/api/home');
     } catch (err) {
@@ -414,6 +418,20 @@ export default function ProductDetailPage() {
               >
                 <ShoppingBag className="w-4 h-4" />
                 {effectiveStock > 0 ? t('addToBag') : t('outOfStock')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product)}
+                aria-label={isWished(product.id) ? t('savedInWishlist') : t('saveToWishlist')}
+                title={isWished(product.id) ? t('savedInWishlist') : t('saveToWishlist')}
+                className={`p-3.5 rounded-xl border transition shrink-0 ${
+                  isWished(product.id)
+                    ? 'bg-terracotta/10 border-terracotta text-terracotta'
+                    : 'bg-white border-sand text-espresso hover:border-terracotta hover:text-terracotta'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${isWished(product.id) ? 'fill-current' : ''}`} />
               </button>
             </div>
 

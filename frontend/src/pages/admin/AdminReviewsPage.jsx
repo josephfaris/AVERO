@@ -73,7 +73,7 @@ export default function AdminReviewsPage() {
                   : 'bg-white text-cocoa border-sand hover:border-espresso/40'
               }`}
             >
-              {tab}
+              {tab === 'hidden' ? 'pending / hidden' : tab}
             </button>
           ))}
         </div>
@@ -152,7 +152,7 @@ export default function AdminReviewsPage() {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {r.is_approved ? 'Approved' : 'Hidden'}
+                        {r.is_approved ? 'Approved' : 'Pending / Hidden'}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-right">

@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Models\ShippingZone;
 use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -159,9 +160,11 @@ class OrderController extends Controller
             }
 
             $discountedSubtotal = max(0.0, round($subtotal - $discountAmount, 2));
-            $threshold = (float) Setting::getValue('free_shipping_threshold', 2000);
-            $configuredFee = (float) Setting::getValue('shipping_fee', 85);
-            $shippingFee = $discountedSubtotal >= $threshold ? 0.0 : $configuredFee;
+            $resolvedShipping = ShippingZone::resolveFeeForGovernorate(
+                trim($validated['governorate']),
+                $discountedSubtotal
+            );
+            $shippingFee = $resolvedShipping['shipping_fee'];
             $total = round($discountedSubtotal + $shippingFee, 2);
 
             $orderNumber = $this->generateUniqueOrderNumber();
@@ -216,7 +219,7 @@ class OrderController extends Controller
         StorefrontCache::flush();
 
         $emailQueued = false;
-        $adminEmail = Setting::getValue('admin_order_email', config('mail.admin_address', 'admin@warmnest.com'));
+        $adminEmail = Setting::getValue('admin_order_email', config('mail.admin_address', 'admin@avero.com'));
 
         if (! empty($adminEmail)) {
             try {
@@ -290,7 +293,7 @@ class OrderController extends Controller
     private function generateUniqueOrderNumber(): string
     {
         do {
-            $candidate = 'WN-'.now()->format('Ymd').'-'.random_int(1000, 9999);
+            $candidate = 'AV-'.now()->format('Ymd').'-'.random_int(1000, 9999);
         } while (Order::query()->where('order_number', $candidate)->exists());
 
         return $candidate;

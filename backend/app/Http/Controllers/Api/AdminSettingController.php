@@ -13,8 +13,8 @@ class AdminSettingController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'store_name' => Setting::getValue('store_name', 'WarmNest'),
-            'admin_order_email' => Setting::getValue('admin_order_email', config('mail.admin_address', 'admin@warmnest.com')),
+            'store_name' => Setting::getValue('store_name', 'Avero'),
+            'admin_order_email' => Setting::getValue('admin_order_email', config('mail.admin_address', 'admin@avero.com')),
             'free_shipping_threshold' => (float) Setting::getValue('free_shipping_threshold', 2000),
             'shipping_fee' => (float) Setting::getValue('shipping_fee', 85),
             'announcement_text' => Setting::getValue('announcement_text', 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available'),

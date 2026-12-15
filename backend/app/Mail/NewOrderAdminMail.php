@@ -26,7 +26,7 @@ class NewOrderAdminMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "New WarmNest Order {$this->order->order_number} ({$this->order->total} EGP)",
+            subject: "New Avero Order {$this->order->order_number} ({$this->order->total} EGP)",
         );
     }
 

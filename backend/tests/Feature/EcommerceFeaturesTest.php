@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Mail\NewOrderAdminMail;
 use App\Mail\OrderConfirmationCustomerMail;
+use App\Mail\PasswordResetMail;
 use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\ShippingZone;
 use App\Models\User;
+use Database\Seeders\ShippingZoneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -64,7 +67,7 @@ class EcommerceFeaturesTest extends TestCase
             'color' => 'Terracotta',
             'color_hex' => '#C45D3E',
             'size' => 'S/M',
-            'sku' => 'WN-01-TER-SM',
+            'sku' => 'AV-01-TER-SM',
             'stock' => 5,
             'is_active' => true,
         ]);
@@ -74,7 +77,7 @@ class EcommerceFeaturesTest extends TestCase
             'color' => 'Espresso',
             'color_hex' => '#3B2C24',
             'size' => 'L/XL',
-            'sku' => 'WN-01-ESP-LXL',
+            'sku' => 'AV-01-ESP-LXL',
             'stock' => 0,
             'is_active' => true,
         ]);
@@ -275,7 +278,7 @@ class EcommerceFeaturesTest extends TestCase
             ->assertJsonPath('reviews_count', 1)
             ->assertJsonPath('rating', 4);
 
-        // Submit guest review (rating 2) -> avg becomes 3.0
+        // Submit guest review (rating 2) -> held for moderation, stats unchanged
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
         $rev2 = $this->postJson("/api/products/{$product->slug}/reviews", [
@@ -286,12 +289,29 @@ class EcommerceFeaturesTest extends TestCase
 
         $rev2->assertCreated()
             ->assertJsonPath('review.is_verified_purchase', false)
-            ->assertJsonPath('reviews_count', 2)
-            ->assertJsonPath('rating', 3);
+            ->assertJsonPath('review.is_approved', false)
+            ->assertJsonPath('pending_approval', true)
+            ->assertJsonPath('reviews_count', 1)
+            ->assertJsonPath('rating', 4);
 
-        // Admin hides the 2-star review -> rating recalculates back to 4.0
-        $adminToken = $admin->createToken('test-admin')->plainTextToken;
+        // Pending reviews are not public
+        $this->getJson("/api/products/{$product->slug}/reviews")
+            ->assertOk()
+            ->assertJsonCount(1, 'reviews.data');
+
+        // Admin approves the 2-star review -> avg becomes 3.0
+        $adminToken = $admin->createToken('test-admin', ['admin'])->plainTextToken;
         $rev2Id = $rev2->json('review.id');
+
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->patchJson("/api/admin/reviews/{$rev2Id}", ['is_approved' => true])
+            ->assertOk()
+            ->assertJsonPath('is_approved', true);
+
+        $this->assertSame(2, $product->fresh()->reviews_count);
+        $this->assertSame(3.0, $product->fresh()->rating);
+
+        // Admin hides it again -> rating recalculates back to 4.0
 
         $this->withHeader('Authorization', "Bearer {$adminToken}")
             ->patchJson("/api/admin/reviews/{$rev2Id}", ['is_approved' => false])
@@ -380,5 +400,230 @@ class EcommerceFeaturesTest extends TestCase
         $search->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.slug', 'cloudhug-hoodie');
+    }
+
+    public function test_forgot_and_reset_password_flow(): void
+    {
+        Mail::fake();
+
+        $user = User::query()->create([
+            'name' => 'Reset Tester',
+            'email' => 'reset@test.local',
+            'password' => Hash::make('oldpass123'),
+            'is_admin' => false,
+        ]);
+
+        // Request reset link
+        $this->postJson('/api/auth/forgot-password', [
+            'email' => 'reset@test.local',
+        ])->assertOk();
+
+        $capturedResetUrl = '';
+        Mail::assertQueued(PasswordResetMail::class, function (PasswordResetMail $mail) use ($user, &$capturedResetUrl) {
+            $capturedResetUrl = $mail->resetUrl;
+
+            return $mail->hasTo($user->email);
+        });
+
+        parse_str((string) parse_url($capturedResetUrl, PHP_URL_QUERY), $query);
+        $this->assertArrayHasKey('token', $query);
+
+        // Reset password
+        $this->postJson('/api/auth/reset-password', [
+            'email' => 'reset@test.local',
+            'token' => $query['token'],
+            'password' => 'newpass1234',
+            'password_confirmation' => 'newpass1234',
+        ])->assertOk();
+
+        // Old password fails, new password succeeds
+        $this->postJson('/api/auth/login', [
+            'email' => 'reset@test.local',
+            'password' => 'oldpass123',
+        ])->assertStatus(401);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'reset@test.local',
+            'password' => 'newpass1234',
+        ])->assertOk()->assertJsonStructure(['token', 'user']);
+
+        // Reusing same token fails
+        $this->postJson('/api/auth/reset-password', [
+            'email' => 'reset@test.local',
+            'token' => $query['token'],
+            'password' => 'another1234',
+            'password_confirmation' => 'another1234',
+        ])->assertStatus(422);
+    }
+
+    public function test_customer_wishlist_toggle_sync_and_remove(): void
+    {
+        $fixture = $this->createCatalogFixture();
+        $product = $fixture['product'];
+
+        $customer = User::query()->create([
+            'name' => 'Wishlist Buyer',
+            'email' => 'wish@test.local',
+            'password' => Hash::make('password123'),
+            'is_admin' => false,
+        ]);
+        $token = $customer->createToken('test-wish')->plainTextToken;
+
+        // Toggle on
+        $this->withToken($token)
+            ->postJson('/api/customer/wishlist/toggle', ['product_id' => $product->id])
+            ->assertOk()
+            ->assertJsonPath('wished', true)
+            ->assertJsonPath('product_ids', [$product->id]);
+
+        // Index returns full product with category and variants
+        $this->withToken($token)
+            ->getJson('/api/customer/wishlist')
+            ->assertOk()
+            ->assertJsonCount(1, 'products')
+            ->assertJsonPath('products.0.slug', $product->slug);
+
+        // Toggle off
+        $this->withToken($token)
+            ->postJson('/api/customer/wishlist/toggle', ['product_id' => $product->id])
+            ->assertOk()
+            ->assertJsonPath('wished', false)
+            ->assertJsonPath('product_ids', []);
+
+        // Sync + delete
+        $this->withToken($token)
+            ->postJson('/api/customer/wishlist/sync', ['product_ids' => [$product->id]])
+            ->assertOk()
+            ->assertJsonPath('product_ids', [$product->id]);
+
+        $this->withToken($token)
+            ->deleteJson("/api/customer/wishlist/{$product->id}")
+            ->assertOk()
+            ->assertJsonPath('product_ids', []);
+    }
+
+    public function test_variable_shipping_fees_per_governorate_and_admin_bulk_update(): void
+    {
+        Mail::fake();
+        $fixture = $this->createCatalogFixture();
+        $product = $fixture['product'];
+        $variant = $fixture['variantInStock'];
+        $admin = $fixture['admin'];
+
+        (new ShippingZoneSeeder())->run();
+
+        $cairo = ShippingZone::query()->where('governorate', 'Cairo')->firstOrFail();
+        $aswan = ShippingZone::query()->where('governorate', 'Aswan')->firstOrFail();
+        $northSinai = ShippingZone::query()->where('governorate', 'North Sinai')->firstOrFail();
+
+        $adminToken = $admin->createToken('test-admin-shipping')->plainTextToken;
+
+        // Admin updates Cairo=55, Aswan=115, pauses North Sinai
+        $this->withToken($adminToken)
+            ->putJson('/api/admin/shipping-zones/bulk', [
+                'zones' => [
+                    [
+                        'id' => $cairo->id,
+                        'shipping_fee' => 55,
+                        'estimated_days' => '1–2 days',
+                        'estimated_days_ar' => '1–2 يوم',
+                        'is_active' => true,
+                    ],
+                    [
+                        'id' => $aswan->id,
+                        'shipping_fee' => 115,
+                        'estimated_days' => '3–5 days',
+                        'estimated_days_ar' => '3–5 أيام',
+                        'is_active' => true,
+                    ],
+                    [
+                        'id' => $northSinai->id,
+                        'shipping_fee' => 130,
+                        'estimated_days' => '4–6 days',
+                        'estimated_days_ar' => '4–6 أيام',
+                        'is_active' => false,
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        // Public /api/shipping-zones excludes paused North Sinai
+        $zonesRes = $this->getJson('/api/shipping-zones')->assertOk();
+        $this->assertFalse(collect($zonesRes->json())->contains('governorate', 'North Sinai'));
+
+        // Order to Cairo (subtotal 1200 < 2000 threshold) gets 55 EGP shipping
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Cairo Buyer',
+            'customer_phone' => '01011111111',
+            'governorate' => 'Cairo',
+            'address' => '10 Nasr City',
+            'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1]],
+        ])->assertCreated()
+            ->assertJsonPath('order.shipping_fee', 55)
+            ->assertJsonPath('order.total', 1255);
+
+        // Order to Aswan (subtotal 1200 < 2000) gets 115 EGP shipping
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Aswan Buyer',
+            'customer_phone' => '01022222222',
+            'governorate' => 'Aswan',
+            'address' => 'Corniche Aswan',
+            'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1]],
+        ])->assertCreated()
+            ->assertJsonPath('order.shipping_fee', 115)
+            ->assertJsonPath('order.total', 1315);
+
+        // Order to paused North Sinai is rejected with 422
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Sinai Buyer',
+            'customer_phone' => '01033333333',
+            'governorate' => 'North Sinai',
+            'address' => 'Al Arish',
+            'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1]],
+        ])->assertStatus(422);
+
+        // Order >= 2000 EGP threshold still gets Free Shipping (0)
+        $this->postJson('/api/orders', [
+            'customer_name' => 'Free Ship Buyer',
+            'customer_phone' => '01044444444',
+            'governorate' => 'Aswan',
+            'address' => 'Aswan Center',
+            'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 2]],
+        ])->assertCreated()
+            ->assertJsonPath('order.shipping_fee', 0)
+            ->assertJsonPath('order.total', 2400);
+    }
+
+    public function test_customer_tokens_cannot_reach_admin_routes_even_for_admin_accounts(): void
+    {
+        $admin = User::query()->create([
+            'name' => 'Store Admin',
+            'email' => 'boss@test.local',
+            'password' => Hash::make('password123'),
+            'is_admin' => true,
+        ]);
+
+        // Customer login (same flow Google sign-in uses) issues a customer-only token
+        $customerToken = $this->postJson('/api/auth/login', [
+            'email' => 'boss@test.local',
+            'password' => 'password123',
+        ])->assertOk()->json('token');
+
+        $this->withHeader('Authorization', "Bearer {$customerToken}")
+            ->getJson('/api/admin/dashboard')
+            ->assertForbidden();
+
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+
+        // Admin login issues a token that unlocks the admin panel
+        $adminToken = $this->postJson('/api/admin/login', [
+            'email' => 'boss@test.local',
+            'password' => 'password123',
+        ])->assertOk()->json('token');
+
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->getJson('/api/admin/dashboard')
+            ->assertOk();
     }
 }

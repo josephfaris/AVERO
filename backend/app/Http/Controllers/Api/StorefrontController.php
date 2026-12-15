@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Review;
 use App\Models\Setting;
+use App\Models\ShippingZone;
 use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,10 +51,22 @@ class StorefrontController extends Controller
                     ->orderByDesc('id')
                     ->limit(4)
                     ->get(),
+                'shipping_zones' => ShippingZone::getAllCached()
+                    ->where('is_active', true)
+                    ->values(),
             ];
         });
 
         return response()->json($payload);
+    }
+
+    public function shippingZones(): JsonResponse
+    {
+        $zones = ShippingZone::getAllCached()
+            ->where('is_active', true)
+            ->values();
+
+        return response()->json($zones);
     }
 
     public function config(): JsonResponse
@@ -160,7 +173,7 @@ class StorefrontController extends Controller
         $settings = Setting::getAllCached();
 
         return [
-            'store_name' => $settings['store_name'] ?? 'WarmNest',
+            'store_name' => $settings['store_name'] ?? 'Avero',
             'announcement_text' => $settings['announcement_text'] ?? 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available',
             'announcement_text_ar' => $settings['announcement_text_ar'] ?? 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
             'free_shipping_threshold' => (float) ($settings['free_shipping_threshold'] ?? 2000),
