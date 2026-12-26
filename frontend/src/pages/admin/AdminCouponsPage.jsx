@@ -1,6 +1,7 @@
 import { Edit3, Plus, Tag, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useStore } from '../../context/StoreContext';
 import {
   apiRequest,
   cachedApiRequest,
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
 
 export default function AdminCouponsPage() {
   const { t, formatPrice } = useLanguage();
+  const { refreshStore } = useStore();
   const [coupons, setCoupons] = useState(() => peekApiCache('/api/admin/coupons') || []);
   const [loading, setLoading] = useState(() => !peekApiCache('/api/admin/coupons'));
   const [modalOpen, setModalOpen] = useState(false);
@@ -100,6 +102,7 @@ export default function AdminCouponsPage() {
       }
       invalidateApiCache('/api/admin/coupons');
       invalidateApiCache('/api/admin/dashboard');
+      refreshStore(true);
       setModalOpen(false);
       await loadCoupons(true);
     } catch (err) {
@@ -117,6 +120,7 @@ export default function AdminCouponsPage() {
       setCoupons(nextList);
       setApiCache('/api/admin/coupons', nextList);
       invalidateApiCache('/api/admin/dashboard');
+      refreshStore(true);
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }
@@ -378,7 +382,7 @@ export default function AdminCouponsPage() {
                   checked={form.is_active}
                   onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
                 />
-                Active
+                Active (shown in the top bar of the store)
               </label>
 
               <div className="pt-2 flex justify-end gap-3">
