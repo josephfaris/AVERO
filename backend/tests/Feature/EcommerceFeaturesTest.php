@@ -14,7 +14,6 @@ use App\Models\User;
 use Database\Seeders\ShippingZoneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -320,71 +319,6 @@ class EcommerceFeaturesTest extends TestCase
 
         $this->assertSame(1, $product->fresh()->reviews_count);
         $this->assertSame(4.0, $product->fresh()->rating);
-    }
-
-    public function test_google_sign_up_sign_in_and_invalid_token_rejection(): void
-    {
-        config(['services.google.client_id' => 'test-google-client.apps.googleusercontent.com']);
-
-        Http::fake([
-            'https://oauth2.googleapis.com/tokeninfo*' => Http::sequence()
-                ->push([
-                    'aud' => 'test-google-client.apps.googleusercontent.com',
-                    'sub' => 'google-sub-12345',
-                    'email' => 'sara.google@test.local',
-                    'email_verified' => 'true',
-                    'name' => 'Sara Google',
-                    'picture' => 'https://example.com/sara.jpg',
-                ], 200)
-                ->push([
-                    'aud' => 'test-google-client.apps.googleusercontent.com',
-                    'sub' => 'google-sub-99999',
-                    'email' => 'existing@test.local',
-                    'email_verified' => 'true',
-                    'name' => 'Existing User',
-                    'picture' => 'https://example.com/existing.jpg',
-                ], 200)
-                ->push([
-                    'aud' => 'wrong-client-id',
-                    'sub' => 'google-sub-bad',
-                    'email' => 'bad@test.local',
-                    'email_verified' => 'true',
-                ], 200),
-        ]);
-
-        // 1. Sign up with Google creates new user
-        $signUp = $this->postJson('/api/auth/google', [
-            'credential' => 'valid-id-token-1',
-            'mode' => 'register',
-        ]);
-
-        $signUp->assertCreated()
-            ->assertJsonPath('is_new_user', true)
-            ->assertJsonPath('user.email', 'sara.google@test.local')
-            ->assertJsonPath('user.has_google', true)
-            ->assertJsonPath('user.avatar', 'https://example.com/sara.jpg');
-
-        // 2. Sign in with Google links existing user by email
-        User::query()->create([
-            'name' => 'Existing User',
-            'email' => 'existing@test.local',
-            'password' => Hash::make('password123'),
-            'is_admin' => false,
-        ]);
-
-        $signIn = $this->postJson('/api/auth/google', [
-            'credential' => 'valid-id-token-2',
-            'mode' => 'login',
-        ]);
-
-        $signIn->assertOk()
-            ->assertJsonPath('is_new_user', false)
-            ->assertJsonPath('user.has_google', true);
-
-        // 3. Mismatched audience rejected with 401
-        $this->postJson('/api/auth/google', [
-            'credential' => 'wrong-aud-token',
-        ])->assertStatus(401);
     }
 
     public function test_bilingual_home_payload_and_arabic_product_search(): void

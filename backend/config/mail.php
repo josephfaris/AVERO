@@ -44,7 +44,7 @@ return [
             'encryption' => env('MAIL_ENCRYPTION', 'tls'),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => 30,
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ],
 
@@ -96,7 +96,13 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'orders@avero.store'),
+        'address' => env('MAIL_FROM_ADDRESS', 'orders@avero-eg.com'),
+        'name' => env('MAIL_FROM_NAME', 'Avero Store'),
+    ],
+
+    // Where a customer's reply goes. The store domain has no mailbox, so without this replies bounce.
+    'reply_to' => [
+        'address' => env('MAIL_REPLY_TO_ADDRESS') ?: null,
         'name' => env('MAIL_FROM_NAME', 'Avero Store'),
     ],
 
