@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $adminEmail = strtolower(trim((string) config('app.seed.admin_email', 'admin@avero.com')));
+        $adminEmail = strtolower(trim((string) config('app.seed.admin_email', 'admin@avero-eg.com')));
 
         User::query()->updateOrCreate(
             ['email' => $adminEmail],
@@ -220,11 +220,11 @@ class DatabaseSeeder extends Seeder
     private function seedDemoData(Coupon $warmCoupon): void
     {
         $customer = User::query()->updateOrCreate(
-            ['email' => 'customer@avero.com'],
+            ['email' => 'customer@avero-eg.com'],
             [
                 'name' => 'Mariam Tarek',
                 'phone' => '01012345678',
-                'password' => Hash::make($this->seedPassword('app.seed.customer_password', 'SEED_CUSTOMER_PASSWORD', 'customer@avero.com')),
+                'password' => Hash::make($this->seedPassword('app.seed.customer_password', 'SEED_CUSTOMER_PASSWORD', 'customer@avero-eg.com')),
                 'is_admin' => false,
             ]
         );
@@ -257,7 +257,7 @@ class DatabaseSeeder extends Seeder
                     'user_id' => $customer->id,
                     'customer_name' => 'Mariam Tarek',
                     'customer_phone' => '01012345678',
-                    'customer_email' => 'customer@avero.com',
+                    'customer_email' => 'customer@avero-eg.com',
                     'governorate' => 'Cairo',
                     'address' => '14 El-Thawra St, Heliopolis, Apt 6',
                     'notes' => 'Please call before delivery.',

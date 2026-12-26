@@ -7,7 +7,7 @@ import { apiRequest, cachedApiRequest, peekApiCache, setApiCache } from '../../l
 
 const DEFAULT_SETTINGS = {
   store_name: 'Avero',
-  admin_order_email: 'admin@avero.com',
+  admin_order_email: '',
   free_shipping_threshold: 2000,
   shipping_fee: 60,
   announcement_text: '',

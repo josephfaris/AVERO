@@ -49,8 +49,8 @@ Open your browser at **http://localhost:5173**.
 When `APP_ENV=local`, `php artisan db:seed` creates two demo accounts with the password `password123`
 (the login pages only show these hints while running `npm run dev`):
 
-- **Admin Panel:** http://localhost:5173/admin — `admin@avero.com`
-- **Sample Customer Account:** http://localhost:5173/login — `customer@avero.com`
+- **Admin Panel:** http://localhost:5173/admin — `admin@avero-eg.com`
+- **Sample Customer Account:** http://localhost:5173/login — `customer@avero-eg.com`
 
 On any other environment, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` in `backend/.env`
 before seeding. If a password is left empty, the seeder generates a random one and prints it once in the terminal.
@@ -64,12 +64,17 @@ before seeding. If a password is left empty, the seeder generates a random one a
 
 ## Sign In / Sign Up with Google Setup
 
-Avero supports **Sign in with Google** and **Sign up with Google** via Google Identity Services (`POST /api/auth/google` verified server-side against Google `tokeninfo`):
+Avero supports **Sign in with Google** and **Sign up with Google** via Google Identity Services (`POST /api/auth/google`; the token is checked on the server against Google's signing keys):
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/apis/credentials) and create an **OAuth 2.0 Client ID** (Application type: **Web application**).
-2. Add `http://localhost:5173` (and your production domain) under **Authorized JavaScript origins**.
-3. Set `GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"` inside `backend/.env`.
-4. Restart `php artisan serve` (or run `php artisan config:clear`). The official Google Sign-In / Sign-Up button appears automatically on `/login` and `/register`.
+2. Under **Authorized JavaScript origins** add `https://avero-eg.com` and `https://www.avero-eg.com`. For local work, use a separate client with `http://localhost` and `http://localhost:5173`. No redirect URI or client secret is needed.
+3. Under **Audience**, publish the app so any Google account can sign in.
+4. Set `GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"` inside `backend/.env`, then run `php artisan config:clear` (or `config:cache` in production). The button appears on `/login` and `/register` within a minute; until then customers only see the email form.
+
+How accounts are matched:
+- A Google account is linked to an existing customer only when Google hosts that email address (Gmail or Google Workspace). Otherwise the customer signs in with their password.
+- If the existing account never proved it owns the email, linking replaces its password and signs it out everywhere. The customer can set a new password with **Forgot password**.
+- Admin accounts are never linked to Google.
 
 Inside the Admin Panel (`/admin`), you can:
 - View revenue, order counts, customer totals, and low-stock alerts on the **Dashboard**
@@ -104,6 +109,21 @@ By default, `backend/.env` uses `MAIL_MAILER=log`, which writes rendered HTML or
 
 To send real emails to your inbox whenever a customer places an order, update `backend/.env`:
 
+### Live site: Resend
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.resend.com
+MAIL_PORT=465
+MAIL_USERNAME=resend
+MAIL_PASSWORD="your-resend-api-key"
+MAIL_FROM_ADDRESS="orders@avero-eg.com"
+MAIL_FROM_NAME="Avero"
+MAIL_REPLY_TO_ADDRESS="mailbox-that-gets-customer-replies@gmail.com"
+```
+Verify `avero-eg.com` in Resend first. Its records sit on `send` and `resend._domainkey`, so the domain's own SPF and DMARC records stay as they are. Port 465 is always encrypted, and Oracle Cloud blocks only port 25.
+
+New order alerts go to the address in **Admin → Settings**. `avero-eg.com` can send mail but has no mailbox to receive it, so use a real inbox there (and for the admin account, or its password reset email bounces).
+
 ### Option A: Gmail SMTP (with App Password)
 ```env
 MAIL_MAILER=smtp
@@ -111,7 +131,6 @@ MAIL_HOST=smtp.gmail.com
 MAIL_PORT=587
 MAIL_USERNAME="your-gmail@gmail.com"
 MAIL_PASSWORD="your-16-char-app-password"
-MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS="your-gmail@gmail.com"
 MAIL_FROM_NAME="Avero Store"
 ADMIN_ORDER_EMAIL="your-orders-inbox@gmail.com"
@@ -124,10 +143,9 @@ MAIL_HOST=sandbox.smtp.mailtrap.io
 MAIL_PORT=2525
 MAIL_USERNAME="your-mailtrap-username"
 MAIL_PASSWORD="your-mailtrap-password"
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS="orders@avero.store"
+MAIL_FROM_ADDRESS="orders@avero-eg.com"
 MAIL_FROM_NAME="Avero Store"
-ADMIN_ORDER_EMAIL="admin@avero.com"
+ADMIN_ORDER_EMAIL="admin@avero-eg.com"
 ```
 
 After editing `backend/.env`, restart `php artisan serve` and `php artisan queue:work` (or run `php artisan config:clear`).

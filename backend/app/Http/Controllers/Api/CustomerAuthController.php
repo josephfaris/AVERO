@@ -7,20 +7,26 @@ use App\Mail\PasswordResetMail;
 use App\Models\CustomerAddress;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\GoogleTokenVerifier;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class CustomerAuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        // Emails are stored in lowercase, so compare in lowercase or a duplicate slips past the check
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
@@ -30,7 +36,7 @@ class CustomerAuthController extends Controller
 
         $user = User::query()->create([
             'name' => trim($validated['name']),
-            'email' => strtolower(trim($validated['email'])),
+            'email' => $validated['email'],
             'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             'password' => Hash::make($validated['password']),
             'is_admin' => false,
@@ -67,91 +73,103 @@ class CustomerAuthController extends Controller
         ]);
     }
 
-    public function googleAuth(Request $request): JsonResponse
+    public function googleAuth(Request $request, GoogleTokenVerifier $google): JsonResponse
     {
         $validated = $request->validate([
-            'credential' => ['required', 'string'],
+            'credential' => ['required', 'string', 'max:8192'],
             'mode' => ['nullable', 'string', 'in:login,register'],
         ]);
 
         $clientId = (string) config('services.google.client_id', '');
         if ($clientId === '') {
-            return response()->json([
-                'message' => 'Google Sign-In is not configured yet. Set GOOGLE_CLIENT_ID in backend/.env.',
-            ], 422);
+            return $this->googleError('google_unavailable', 'Google sign-in is not available right now.', 422);
         }
 
         try {
-            $response = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
-                'id_token' => $validated['credential'],
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'message' => 'Could not reach Google authentication service.',
-            ], 502);
+            $claims = $google->verify($validated['credential'], $clientId);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->googleError('google_unavailable', 'Google sign-in is not available right now.', 502);
         }
 
-        if (! $response->ok()) {
-            return response()->json([
-                'message' => 'Invalid or expired Google token.',
-            ], 401);
+        if (! $claims) {
+            return $this->googleError('google_invalid', 'We could not verify this Google account. Please try again.', 401);
         }
 
-        $payload = $response->json();
-        $aud = (string) ($payload['aud'] ?? '');
-        $email = strtolower(trim((string) ($payload['email'] ?? '')));
-        $sub = trim((string) ($payload['sub'] ?? ''));
-        $emailVerified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $googleId = (string) $claims['sub'];
+        $email = strtolower(trim((string) $claims['email']));
+        $avatar = $this->googleAvatar($claims);
 
-        if ($aud !== $clientId || ! $emailVerified || $email === '' || $sub === '') {
-            return response()->json([
-                'message' => 'Google account verification failed.',
-            ], 401);
-        }
-
-        $name = trim((string) ($payload['name'] ?? '')) ?: explode('@', $email)[0];
-        $avatar = ! empty($payload['picture']) ? (string) $payload['picture'] : null;
-
-        $user = User::query()
-            ->where('google_id', $sub)
-            ->orWhere('email', $email)
-            ->first();
-
-        $isNewUser = false;
+        $user = User::query()->where('google_id', $googleId)->first();
         if ($user) {
-            $updates = [];
-            if (empty($user->google_id)) {
-                $updates['google_id'] = $sub;
-            }
             if ($avatar && $user->avatar !== $avatar) {
-                $updates['avatar'] = $avatar;
+                $user->update(['avatar' => $avatar]);
             }
-            if ($user->email_verified_at === null) {
-                $updates['email_verified_at'] = now();
-            }
-            if (! empty($updates)) {
-                $user->forceFill($updates)->save();
-            }
-        } else {
-            $isNewUser = true;
-            $user = User::query()->create([
-                'name' => $name,
+
+            return $this->googleSignedIn($user);
+        }
+
+        $user = User::query()->where('email', $email)->first();
+        if (! $user) {
+            $user = new User;
+            $user->forceFill([
+                'name' => Str::limit(trim((string) ($claims['name'] ?? '')) ?: Str::before($email, '@'), 120, ''),
                 'email' => $email,
-                'google_id' => $sub,
+                'google_id' => $googleId,
                 'avatar' => $avatar,
                 'email_verified_at' => now(),
                 'password' => Hash::make(Str::random(32)),
                 'is_admin' => false,
-            ]);
+            ])->save();
+
+            return $this->googleSignedIn($user, isNewUser: true);
         }
 
-        $token = $user->createToken('avero-customer', ['customer'])->plainTextToken;
+        // Google only vouches for who owns an address today when it hosts that address (Gmail or Workspace).
+        // Admin accounts are never linked, so a Google account can't become a way into one.
+        $googleHostsEmail = str_ends_with($email, '@gmail.com') || ! empty($claims['hd']);
+        if ($user->is_admin || $user->google_id || ! $googleHostsEmail) {
+            return $this->googleError(
+                'google_use_password',
+                'An account with this email already exists. Please sign in with your email and password.',
+                409
+            );
+        }
 
+        $updates = ['google_id' => $googleId, 'avatar' => $avatar ?? $user->avatar];
+        if ($user->email_verified_at === null) {
+            // Whoever made this account never proved they own the email, so their password and sessions
+            // must stop working now that the real owner is here. "Forgot password" sets a new one.
+            $updates['email_verified_at'] = now();
+            $updates['password'] = Hash::make(Str::random(32));
+            $user->tokens()->delete();
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+        }
+        $user->forceFill($updates)->save();
+
+        return $this->googleSignedIn($user);
+    }
+
+    private function googleSignedIn(User $user, bool $isNewUser = false): JsonResponse
+    {
         return response()->json([
-            'token' => $token,
+            'token' => $user->createToken('avero-customer', ['customer'])->plainTextToken,
             'user' => $this->serializeUser($user->fresh()),
             'is_new_user' => $isNewUser,
         ], $isNewUser ? 201 : 200);
+    }
+
+    private function googleError(string $code, string $message, int $status): JsonResponse
+    {
+        return response()->json(['code' => $code, 'message' => $message], $status);
+    }
+
+    private function googleAvatar(array $claims): ?string
+    {
+        $picture = (string) ($claims['picture'] ?? '');
+
+        return str_starts_with($picture, 'https://') && strlen($picture) <= 500 ? $picture : null;
     }
 
     public function forgotPassword(Request $request): JsonResponse
@@ -219,9 +237,11 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        $user->update([
+        // Opening the emailed link also proves the customer owns this address
+        $user->forceFill([
             'password' => Hash::make($validated['password']),
-        ]);
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
 
         DB::table('password_reset_tokens')->where('email', $email)->delete();
         $user->tokens()->delete();

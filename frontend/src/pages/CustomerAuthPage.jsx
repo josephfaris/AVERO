@@ -5,6 +5,11 @@ import GoogleAuthButton from '../components/GoogleAuthButton';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
+const GOOGLE_ERROR_KEYS = {
+  google_unavailable: 'googleErrUnavailable',
+  google_use_password: 'googleErrUsePassword',
+};
+
 export default function CustomerAuthPage({ initialMode = 'login' }) {
   const { customer, login, register, loginWithGoogle } = useCustomerAuth();
   const { t } = useLanguage();
@@ -42,7 +47,7 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
       await loginWithGoogle(credential, mode);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err.message || 'Google authentication failed.');
+      setError(t(GOOGLE_ERROR_KEYS[err.data?.code] || 'googleErrInvalid'));
     } finally {
       setSubmitting(false);
     }
@@ -120,14 +125,6 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
           onCredential={handleGoogleCredential}
           disabled={submitting}
         />
-
-        <div className="relative my-5 flex items-center">
-          <div className="flex-1 border-t border-sand" />
-          <span className="px-3 text-[11px] font-medium text-cocoa/75">
-            {t('orContinueEmail')}
-          </span>
-          <div className="flex-1 border-t border-sand" />
-        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
@@ -231,7 +228,7 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
 
         {import.meta.env.DEV && mode === 'login' && (
           <div className="mt-5 pt-4 border-t border-sand text-center text-[11px] text-cocoa">
-            {t('demoCustomer')}: <span className="font-mono">customer@avero.com</span> /{' '}
+            {t('demoCustomer')}: <span className="font-mono">customer@avero-eg.com</span> /{' '}
             <span className="font-mono">password123</span>
           </div>
         )}

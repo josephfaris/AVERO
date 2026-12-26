@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, ShieldCheck } from 'lucide-react';
+import { MessageCircle, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
@@ -117,10 +117,6 @@ export default function Footer() {
                   <span dir="ltr">WhatsApp: {config.whatsapp_number}</span>
                 </a>
               )}
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-terracotta" />
-                <span>support@avero.store</span>
-              </div>
               <p className="text-xs text-cream/55 pt-1">{t('footerDailySupport')}</p>
             </div>
           </div>
