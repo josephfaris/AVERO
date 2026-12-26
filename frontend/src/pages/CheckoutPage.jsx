@@ -1,6 +1,7 @@
 import { CheckCircle2, ChevronDown, Copy, MapPin, MessageCircle, ShieldCheck, ShoppingBag, Tag, Truck, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import OrderReview from '../components/OrderReview';
 import { useCart } from '../context/CartContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -13,6 +14,9 @@ export default function CheckoutPage() {
   const { config, shippingZones } = useStore();
   const { customer } = useCustomerAuth();
   const { lang, t, formatPrice, translateGov, translateColor, translateSize } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const phoneRef = useRef(null);
 
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
@@ -22,7 +26,7 @@ export default function CheckoutPage() {
     customer_name: '',
     customer_phone: '',
     customer_email: '',
-    governorate: 'Cairo',
+    governorate: '',
     address: '',
     notes: '',
   });
@@ -35,6 +39,8 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [reviewedForm, setReviewedForm] = useState(null);
   const [createdOrder, setCreatedOrder] = useState(null);
   const [copied, setCopied] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -85,13 +91,22 @@ export default function CheckoutPage() {
       });
   }, [subtotal, appliedCoupon]);
 
+  // The review step has its own history entry, so the browser's back button returns to the form.
+  // It only shows for the exact details that were submitted, never after a refresh or an edit.
+  const reviewing = location.state?.step === 'review' && reviewedForm === form;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [reviewing, createdOrder]);
+
   useEffect(() => {
     if (
+      form.governorate &&
       Array.isArray(shippingZones) &&
       shippingZones.length > 0 &&
       !shippingZones.some((z) => z.governorate === form.governorate)
     ) {
-      setForm((prev) => ({ ...prev, governorate: shippingZones[0].governorate }));
+      setForm((prev) => ({ ...prev, governorate: '' }));
     }
   }, [shippingZones, form.governorate]);
 
@@ -109,8 +124,15 @@ export default function CheckoutPage() {
   const baseShipping = selectedZone
     ? Number(selectedZone.shipping_fee)
     : Number(config.shipping_fee || 85);
-  const shippingFee = discountedSubtotal >= threshold ? 0 : baseShipping;
-  const total = discountedSubtotal + shippingFee;
+  const shippingFee =
+    discountedSubtotal >= threshold ? 0 : form.governorate ? baseShipping : null;
+  const shippingText =
+    shippingFee === null
+      ? t('shippingPending')
+      : shippingFee === 0
+        ? t('freeLbl')
+        : formatPrice(shippingFee);
+  const total = discountedSubtotal + (shippingFee ?? 0);
 
   const handleSelectSavedAddress = (addr) => {
     setSelectedAddressId(addr.id);
@@ -154,9 +176,22 @@ export default function CheckoutPage() {
     setCouponError('');
   };
 
-  const handleSubmit = async (e) => {
+  const handleReview = (e) => {
     e.preventDefault();
-    if (items.length === 0) return;
+    // Same rule as the API. \p{Nd} also counts Arabic digits (٠١٠...).
+    const digits = form.customer_phone.match(/\p{Nd}/gu)?.length || 0;
+    if (digits < 10 || digits > 15) {
+      setPhoneError(t('phoneInvalid'));
+      phoneRef.current?.focus();
+      return;
+    }
+    setError('');
+    setReviewedForm(form);
+    navigate('/checkout', { state: { step: 'review' } });
+  };
+
+  const handlePlaceOrder = async () => {
+    if (items.length === 0 || submitting) return;
 
     setSubmitting(true);
     setError('');
@@ -332,6 +367,26 @@ export default function CheckoutPage() {
     );
   }
 
+  if (reviewing) {
+    return (
+      <OrderReview
+        items={items}
+        form={form}
+        deliveryEstimate={estimatedDeliveryText}
+        subtotal={subtotal}
+        discountAmount={discountAmount}
+        couponCode={appliedCoupon?.code}
+        couponError={couponError}
+        shippingFee={shippingFee}
+        total={total}
+        error={error}
+        submitting={submitting}
+        onEdit={() => navigate(-1)}
+        onConfirm={handlePlaceOrder}
+      />
+    );
+  }
+
   const couponBox = (
     <div className="space-y-2 pt-3 border-t border-sand">
       <div className="text-xs font-semibold uppercase tracking-wider text-cocoa flex items-center gap-1.5">
@@ -433,7 +488,7 @@ export default function CheckoutPage() {
             )}
             <div className="border-t border-sand pt-2 flex justify-between text-xs text-cocoa">
               <span>{t('shippingLbl')}</span>
-              <span>{shippingFee === 0 ? t('freeLbl') : formatPrice(shippingFee)}</span>
+              <span>{shippingText}</span>
             </div>
           </div>
         )}
@@ -442,7 +497,7 @@ export default function CheckoutPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Form */}
         <form
-          onSubmit={handleSubmit}
+          onSubmit={handleReview}
           className="lg:col-span-7 bg-white rounded-3xl border border-sand p-6 sm:p-8 space-y-5 shadow-xs"
         >
           <h2 className="font-serif text-xl font-bold text-espresso">{t('deliveryInfo')}</h2>
@@ -482,12 +537,6 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          {error && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
@@ -507,13 +556,19 @@ export default function CheckoutPage() {
                 {t('mobileReqLbl')}
               </label>
               <input
+                ref={phoneRef}
                 type="tel"
                 required
                 value={form.customer_phone}
-                onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
+                onChange={(e) => {
+                  setPhoneError('');
+                  setForm({ ...form, customer_phone: e.target.value });
+                }}
+                aria-invalid={Boolean(phoneError)}
                 placeholder="01012345678"
                 className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
               />
+              {phoneError && <p className="text-xs text-red-600 mt-1">{phoneError}</p>}
             </div>
           </div>
 
@@ -541,11 +596,13 @@ export default function CheckoutPage() {
                 onChange={(e) => setForm({ ...form, governorate: e.target.value })}
                 className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
               >
+                <option value="" disabled>
+                  {t('chooseGovernorate')}
+                </option>
                 {Array.isArray(shippingZones) && shippingZones.length > 0
                   ? shippingZones.map((zone) => (
                       <option key={zone.governorate} value={zone.governorate}>
-                        {(lang === 'ar' ? zone.name_ar : zone.governorate)} —{' '}
-                        {formatPrice(zone.shipping_fee)}
+                        {lang === 'ar' ? zone.name_ar : zone.governorate}
                       </option>
                     ))
                   : EGYPT_GOVERNORATES.map((gov) => (
@@ -623,12 +680,9 @@ export default function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full py-4 rounded-xl bg-terracotta text-white font-bold text-sm hover:bg-terracotta-dark disabled:opacity-50 transition shadow-md"
+            className="w-full py-4 rounded-xl bg-terracotta text-white font-bold text-sm hover:bg-terracotta-dark transition shadow-md"
           >
-            {submitting
-              ? t('placingOrder')
-              : t('confirmOrderBtn', { amount: formatPrice(total) })}
+            {t('reviewOrderBtn')}
           </button>
         </form>
 
@@ -677,11 +731,12 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-cocoa">
                 <span className="inline-flex items-center gap-1.5">
                   <Truck className="w-4 h-4 text-terracotta" />
-                  {t('shippingLbl')} ({translateGov(form.governorate)}
-                  {estimatedDeliveryText ? ` • ${estimatedDeliveryText}` : ''})
+                  {t('shippingLbl')}
+                  {form.governorate &&
+                    ` (${translateGov(form.governorate)}${estimatedDeliveryText ? ` • ${estimatedDeliveryText}` : ''})`}
                 </span>
                 <span className="font-semibold text-sage">
-                  {shippingFee === 0 ? t('freeLbl') : formatPrice(shippingFee)}
+                  {shippingText}
                 </span>
               </div>
               <div className="border-t border-sand pt-3 flex justify-between text-base font-bold text-espresso">
