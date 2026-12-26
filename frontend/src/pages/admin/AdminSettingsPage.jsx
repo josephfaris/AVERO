@@ -12,7 +12,7 @@ const DEFAULT_SETTINGS = {
   shipping_fee: 60,
   announcement_text: '',
   announcement_text_ar: '',
-  whatsapp_number: '+201000000000',
+  whatsapp_number: '',
   whatsapp_auto_confirm: false,
   whatsapp_notify_admin: true,
   whatsapp_message_lang: 'both',

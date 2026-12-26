@@ -46,6 +46,11 @@ class RestockAlertController extends Controller
             ]
         );
 
+        // Asked again after an earlier restock message: wait for the next restock
+        if ($alert->notified_at) {
+            $alert->update(['notified_at' => null]);
+        }
+
         return response()->json([
             'message' => 'You are on the list! We will notify you once this item is back in stock.',
             'alert' => $alert,
@@ -59,6 +64,7 @@ class RestockAlertController extends Controller
                 'product:id,name,name_ar,slug,stock,images',
                 'variant:id,color,size,sku,stock',
             ])
+            ->whereNull('notified_at')
             ->orderByDesc('created_at')
             ->limit(200)
             ->get();

@@ -10,7 +10,7 @@ const DEFAULT_CONFIG = {
   announcement_text_ar: 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
   free_shipping_threshold: 2000,
   shipping_fee: 85,
-  whatsapp_number: '+201000000000',
+  whatsapp_number: '',
   currency: 'EGP',
 };
 

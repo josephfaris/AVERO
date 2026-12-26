@@ -1,15 +1,17 @@
+# Set EVOLUTION_API_KEY to a long random value before starting (for example: openssl rand -hex 32),
+# and use the same value in backend/.env. Compose refuses to start without it.
 services:
   evolution-api:
     image: atendai/evolution-api:latest
     container_name: avero-evolution-api
     restart: unless-stopped
     ports:
-      - "${EVOLUTION_PORT:-8080}:8080"
+      - "127.0.0.1:${EVOLUTION_PORT:-8080}:8080" # reachable from this machine only
     environment:
       - SERVER_TYPE=http
       - SERVER_PORT=8080
       - SERVER_URL=${EVOLUTION_API_URL:-http://localhost:8080}
-      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:-change-me-strong-secret-key}
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:?Set EVOLUTION_API_KEY to a long random value}
       - AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES=true
       - DATABASE_ENABLED=false
       - CACHE_REDIS_ENABLED=false

@@ -27,6 +27,30 @@ class RestockAlert extends Model
         ];
     }
 
+    /**
+     * Whether the option the customer asked for can be bought now.
+     */
+    public function isBackInStock(): bool
+    {
+        $product = $this->product;
+        if (! $product || ! $product->is_active) {
+            return false;
+        }
+
+        $variants = $product->variants()->where('is_active', true);
+        if (! (clone $variants)->exists()) {
+            return $product->stock > 0;
+        }
+
+        if ($this->product_variant_id) {
+            $variants->whereKey($this->product_variant_id);
+        } elseif ($this->size) {
+            $variants->where('size', $this->size);
+        }
+
+        return $variants->where('stock', '>', 0)->exists();
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\SendRestockAlert;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,6 +53,15 @@ class Product extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::updated(function (Product $product) {
+            if ($product->wasChanged('stock')) {
+                $product->queueRestockAlerts();
+            }
+        });
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -70,6 +80,27 @@ class Product extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function restockAlerts(): HasMany
+    {
+        return $this->hasMany(RestockAlert::class);
+    }
+
+    /**
+     * Queue a message for every waiting customer whose option is available again.
+     */
+    public function queueRestockAlerts(): void
+    {
+        if ($this->stock <= 0 || ! $this->is_active) {
+            return;
+        }
+
+        $this->restockAlerts()->whereNull('notified_at')->each(function (RestockAlert $alert) {
+            if ($alert->isBackInStock()) {
+                SendRestockAlert::dispatch($alert->id)->afterCommit();
+            }
+        });
     }
 
     /**
@@ -105,6 +136,8 @@ class Product extends Model
             'colors' => $colors,
             'sizes' => $sizes,
         ])->save();
+
+        $this->queueRestockAlerts();
     }
 
     /**

@@ -193,7 +193,7 @@ class StorefrontController extends Controller
             'announcement_text_ar' => $settings['announcement_text_ar'] ?? 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
             'free_shipping_threshold' => (float) ($settings['free_shipping_threshold'] ?? 2000),
             'shipping_fee' => (float) ($settings['shipping_fee'] ?? 85),
-            'whatsapp_number' => $settings['whatsapp_number'] ?? '+201000000000',
+            'whatsapp_number' => $settings['whatsapp_number'] ?? '',
             'currency' => $settings['currency'] ?? 'EGP',
             'google_client_id' => config('services.google.client_id') ?: null,
         ];

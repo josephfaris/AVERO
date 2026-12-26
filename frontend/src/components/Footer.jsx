@@ -106,15 +106,17 @@ export default function Footer() {
               {t('footerNeedHelp')}
             </h3>
             <div className="space-y-3 text-sm text-cream/75">
-              <a
-                href={`https://wa.me/${String(config.whatsapp_number || '').replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2.5 hover:text-terracotta transition"
-              >
-                <MessageCircle className="w-4 h-4 text-terracotta" />
-                <span dir="ltr">WhatsApp: {config.whatsapp_number}</span>
-              </a>
+              {config.whatsapp_number && (
+                <a
+                  href={`https://wa.me/${String(config.whatsapp_number).replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2.5 hover:text-terracotta transition"
+                >
+                  <MessageCircle className="w-4 h-4 text-terracotta" />
+                  <span dir="ltr">WhatsApp: {config.whatsapp_number}</span>
+                </a>
+              )}
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-terracotta" />
                 <span>support@avero.store</span>

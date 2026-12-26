@@ -31,35 +31,8 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $customer = User::query()->updateOrCreate(
-            ['email' => 'customer@avero.com'],
-            [
-                'name' => 'Mariam Tarek',
-                'phone' => '01012345678',
-                'password' => Hash::make($this->seedPassword('app.seed.customer_password', 'SEED_CUSTOMER_PASSWORD', 'customer@avero.com')),
-                'is_admin' => false,
-            ]
-        );
-
-        CustomerAddress::query()->create([
-            'user_id' => $customer->id,
-            'label' => 'Home',
-            'recipient_name' => 'Mariam Tarek',
-            'phone' => '01012345678',
-            'governorate' => 'Cairo',
-            'address' => '14 El-Thawra St, Heliopolis, Apt 6',
-            'is_default' => true,
-        ]);
-
-        CustomerAddress::query()->create([
-            'user_id' => $customer->id,
-            'label' => 'Alexandria Retreat',
-            'recipient_name' => 'Mariam Tarek',
-            'phone' => '01012345678',
-            'governorate' => 'Alexandria',
-            'address' => '45 Abu Qir St, Roushdy, Floor 4',
-            'is_default' => false,
-        ]);
+        // Demo customer, orders and reviews are for development only, never for a live store
+        $withDemoData = app()->environment('local', 'testing');
 
         $settings = [
             'store_name' => 'Avero',
@@ -68,7 +41,7 @@ class DatabaseSeeder extends Seeder
             'shipping_fee' => '60',
             'announcement_text' => 'Free Shipping across Egypt on orders over 2,000 EGP • Use WARM15 for 15% off',
             'announcement_text_ar' => 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • استخدم كود WARM15 لخصم 15%',
-            'whatsapp_number' => '+201000000000',
+            'whatsapp_number' => (string) config('app.seed.whatsapp_number') ?: ($withDemoData ? '+201000000000' : ''),
             'whatsapp_auto_confirm' => '0',
             'whatsapp_notify_admin' => '1',
             'whatsapp_message_lang' => 'both',
@@ -88,7 +61,7 @@ class DatabaseSeeder extends Seeder
             'min_order_amount' => 1000,
             'max_discount_amount' => 400,
             'usage_limit' => 500,
-            'used_count' => 1,
+            'used_count' => $withDemoData ? 1 : 0,
             'is_active' => true,
         ]);
 
@@ -234,6 +207,47 @@ class DatabaseSeeder extends Seeder
 
         // Import all 44 product names & prices from zoormart.com (fresh Avero model images, all Out of Stock)
         $this->call(ZoormartCatalogSeeder::class);
+
+        if ($withDemoData) {
+            $this->seedDemoData($warmCoupon);
+        }
+
+        $this->call(ShippingZoneSeeder::class);
+
+        StorefrontCache::flush();
+    }
+
+    private function seedDemoData(Coupon $warmCoupon): void
+    {
+        $customer = User::query()->updateOrCreate(
+            ['email' => 'customer@avero.com'],
+            [
+                'name' => 'Mariam Tarek',
+                'phone' => '01012345678',
+                'password' => Hash::make($this->seedPassword('app.seed.customer_password', 'SEED_CUSTOMER_PASSWORD', 'customer@avero.com')),
+                'is_admin' => false,
+            ]
+        );
+
+        CustomerAddress::query()->create([
+            'user_id' => $customer->id,
+            'label' => 'Home',
+            'recipient_name' => 'Mariam Tarek',
+            'phone' => '01012345678',
+            'governorate' => 'Cairo',
+            'address' => '14 El-Thawra St, Heliopolis, Apt 6',
+            'is_default' => true,
+        ]);
+
+        CustomerAddress::query()->create([
+            'user_id' => $customer->id,
+            'label' => 'Alexandria Retreat',
+            'recipient_name' => 'Mariam Tarek',
+            'phone' => '01012345678',
+            'governorate' => 'Alexandria',
+            'address' => '45 Abu Qir St, Roushdy, Floor 4',
+            'is_default' => false,
+        ]);
 
         $createdProducts = Product::query()->with('variants')->orderBy('id')->get();
         if ($createdProducts->count() >= 4) {
@@ -402,10 +416,6 @@ class DatabaseSeeder extends Seeder
                 $p->recalculateRatingStats();
             }
         }
-
-        $this->call(ShippingZoneSeeder::class);
-
-        StorefrontCache::flush();
     }
 
     private function seedPassword(string $configKey, string $envHint, string $email): string
