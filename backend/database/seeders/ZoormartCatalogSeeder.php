@@ -5,17 +5,23 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\RestockAlert;
 use App\Support\StorefrontCache;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class ZoormartCatalogSeeder extends Seeder
 {
+    private const PLACEHOLDER_SUBTITLE = 'Avero Winter Collection — Coming Soon';
+
     /**
      * Imports all 44 product names & prices from zoormart.com mapped into Avero's
      * Men / Women / Kids -> Warmers / Thermal / Pajamas hierarchy, with Arabic titles.
      * Uses freshly generated Avero model placeholder images (never hotlinking zoormart photos).
      * All products & variants start Out of Stock (stock = 0).
+     * Safe to re-run: never creates duplicates or overwrites admin edits and stock.
      */
     public function run(): void
     {
@@ -84,72 +90,145 @@ class ZoormartCatalogSeeder extends Seeder
             ['cat' => 'kids-pajamas', 'name' => 'Girls Cozy Hot Cocoa Printed Winter Pajama Set | SML 1243-2243', 'name_ar' => 'SML 1243-2243 | بيجاما بناتي شتوية بطبعة هوت كاكاو', 'price' => 909, 'img' => '/images/kids-pajama-cocoa.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
         ];
 
-        $usedSkus = ProductVariant::query()->pluck('sku')->flip()->all();
+        $washing = [
+            'en' => 'Machine wash cold on gentle cycle. Do not bleach.',
+            'ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+        ];
+        // Real colors, sizes, per-size prices and descriptions, keyed by product slug
+        $details = json_decode(
+            (string) file_get_contents(database_path('data/zoormart-details.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
 
-        foreach ($items as $idx => $entry) {
-            $category = $categories->get($entry['cat']) ?? $categories->first();
-            if (! $category) {
-                continue;
-            }
+        // Once imported, a missing product was renamed or deleted by the admin, so it is not created again
+        $slugs = array_map(fn (array $entry) => Str::slug($entry['name']), $items);
+        $alreadyImported = Product::query()->whereIn('slug', $slugs)->exists();
 
-            $baseSlug = Str::slug($entry['name']) ?: "avero-item-{$idx}";
-            $slug = $baseSlug;
-            $n = 2;
-            while (Product::query()->where('slug', $slug)->exists()) {
-                $slug = "{$baseSlug}-{$n}";
-                $n++;
-            }
-
-            $product = Product::query()->create([
-                'category_id' => $category->id,
-                'name' => $entry['name'],
-                'name_ar' => $entry['name_ar'],
-                'slug' => $slug,
-                'subtitle' => 'Avero Winter Collection — Coming Soon',
-                'subtitle_ar' => 'تشكيلة شتاء Avero — متوفرة قريباً',
-                'description' => "{$entry['name']} — crafted for warm indoor comfort during winter. Currently out of stock and restocking soon at Avero.",
-                'description_ar' => "{$entry['name_ar']} — خامة شتوية دافئة ومريحة. غير متوفر حالياً وسيتم توفيره قريباً في Avero.",
-                'fabric_care' => 'Machine wash cold on gentle cycle. Do not bleach.',
-                'fabric_care_ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
-                'price' => $entry['price'],
-                'compare_at_price' => null,
-                'stock' => 0,
-                'images' => [$entry['img']],
-                'colors' => [
-                    ['name' => 'Default', 'hex' => '#C45D3E'],
-                ],
-                'sizes' => $entry['sizes'],
-                'is_featured' => $entry['featured'],
-                'is_bestseller' => $entry['bestseller'],
-                'is_active' => true,
-                'rating' => 4.8,
-                'reviews_count' => 0,
-            ]);
-
-            foreach ($entry['sizes'] as $size) {
-                $sizeCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $size) ?: 'OS', 0, 4));
-                $skuBase = sprintf('AV-ZM-%02d-%s', $product->id, $sizeCode);
-                $sku = $skuBase;
-                $suffix = 2;
-                while (isset($usedSkus[$sku])) {
-                    $sku = "{$skuBase}-{$suffix}";
-                    $suffix++;
+        $kept = DB::transaction(function () use ($items, $categories, $details, $washing, $alreadyImported) {
+            $kept = [];
+            foreach ($items as $entry) {
+                $category = $categories->get($entry['cat']) ?? $categories->first();
+                if (! $category) {
+                    continue;
                 }
-                $usedSkus[$sku] = true;
 
-                ProductVariant::query()->create([
-                    'product_id' => $product->id,
-                    'color' => 'Default',
-                    'color_hex' => '#C45D3E',
-                    'size' => $size,
-                    'sku' => $sku,
-                    'stock' => 0,
-                    'price_override' => null,
-                    'is_active' => true,
-                ]);
+                $slug = Str::slug($entry['name']);
+                $info = $details[$slug] ?? throw new RuntimeException("Missing details for product '{$slug}'.");
+
+                $product = Product::query()->where('slug', $slug)->first();
+                if ($product ? ! $this->isUntouchedPlaceholder($product, $entry, $category->id) : $alreadyImported) {
+                    if (! $product || $product->subtitle === self::PLACEHOLDER_SUBTITLE) {
+                        $kept[] = $entry['name'];
+                    }
+
+                    continue;
+                }
+
+                $attributes = [
+                    'subtitle' => $info['subtitle'],
+                    'subtitle_ar' => $info['subtitle_ar'],
+                    'description' => $info['description'],
+                    'description_ar' => $info['description_ar'],
+                    'fabric_care' => "{$info['fabric']} {$washing['en']}",
+                    'fabric_care_ar' => "{$info['fabric_ar']} {$washing['ar']}",
+                    'price' => $info['price'],
+                ];
+
+                if ($product) {
+                    $product->update($attributes);
+                    $product->variants()->delete();
+                } else {
+                    $product = Product::query()->create([
+                        ...$attributes,
+                        'category_id' => $category->id,
+                        'name' => $entry['name'],
+                        'name_ar' => $entry['name_ar'],
+                        'slug' => $slug,
+                        'compare_at_price' => null,
+                        'stock' => 0,
+                        'images' => [$entry['img']],
+                        'colors' => [],
+                        'sizes' => [],
+                        'is_featured' => $entry['featured'],
+                        'is_bestseller' => $entry['bestseller'],
+                        'is_active' => true,
+                        'rating' => 4.8,
+                        'reviews_count' => 0,
+                    ]);
+                }
+
+                foreach ($info['variants'] as $index => $variant) {
+                    ProductVariant::query()->create([
+                        'product_id' => $product->id,
+                        'color' => $variant['color'],
+                        'color_hex' => $variant['color_hex'],
+                        'size' => $variant['size'],
+                        'sku' => sprintf('AV-%s-%02d', $info['code'], $index + 1),
+                        'stock' => 0,
+                        'price_override' => (float) $variant['price'] === (float) $info['price'] ? null : $variant['price'],
+                        'is_active' => true,
+                    ]);
+                }
+
+                $product->syncStockFromVariants();
+            }
+
+            return $kept;
+        });
+
+        if ($kept !== []) {
+            $this->command?->warn('Left as they are, because they were edited, stocked, ordered, renamed or deleted:');
+            foreach ($kept as $name) {
+                $this->command?->line("  - {$name}");
             }
         }
 
         StorefrontCache::flush();
+    }
+
+    /**
+     * True only for products still exactly as the first import left them. Anything the admin
+     * edited or stocked, or a customer ordered or asked about, is never overwritten.
+     */
+    private function isUntouchedPlaceholder(Product $product, array $entry, int $categoryId): bool
+    {
+        $original = [
+            'category_id' => $categoryId,
+            'name' => $entry['name'],
+            'name_ar' => $entry['name_ar'],
+            'subtitle' => self::PLACEHOLDER_SUBTITLE,
+            'subtitle_ar' => 'تشكيلة شتاء Avero — متوفرة قريباً',
+            'description' => "{$entry['name']} — crafted for warm indoor comfort during winter. Currently out of stock and restocking soon at Avero.",
+            'description_ar' => "{$entry['name_ar']} — خامة شتوية دافئة ومريحة. غير متوفر حالياً وسيتم توفيره قريباً في Avero.",
+            'fabric_care' => 'Machine wash cold on gentle cycle. Do not bleach.',
+            'fabric_care_ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+            'price' => (float) $entry['price'],
+            'compare_at_price' => null,
+            'stock' => 0,
+            'images' => [$entry['img']],
+            'sizes' => $entry['sizes'],
+            'is_featured' => $entry['featured'],
+            'is_bestseller' => $entry['bestseller'],
+            'is_active' => true,
+        ];
+        foreach ($original as $field => $value) {
+            if ($product->{$field} !== $value) {
+                return false;
+            }
+        }
+
+        $variants = $product->variants()->orderBy('id')->get();
+
+        return $variants->pluck('size')->all() === $entry['sizes']
+            && $variants->every(fn (ProductVariant $variant) => $variant->color === 'Default'
+                && $variant->color_hex === '#C45D3E'
+                && $variant->stock === 0
+                && $variant->price_override === null
+                && $variant->is_active
+                && str_starts_with($variant->sku, 'AV-ZM-'))
+            && ! $product->orderItems()->exists()
+            && ! RestockAlert::query()->where('product_id', $product->id)->exists();
     }
 }
