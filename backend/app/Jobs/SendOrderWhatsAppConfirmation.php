@@ -2,21 +2,17 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\SpacesWhatsAppMessages;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\EvolutionWhatsAppService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class SendOrderWhatsAppConfirmation implements ShouldQueue
 {
-    use Queueable;
-
-    public int $tries = 3;
-
-    public array $backoff = [15, 60, 180];
+    use Queueable, SpacesWhatsAppMessages;
 
     public function __construct(
         public int $orderId,
@@ -43,23 +39,15 @@ class SendOrderWhatsAppConfirmation implements ShouldQueue
             return;
         }
 
-        // Safe rate-limit gap so burst orders never blast WhatsApp at once
-        $gapSeconds = max(0, min(60, (int) config('services.evolution.safe_gap_seconds', 8)));
-        if ($gapSeconds > 0) {
-            $lastSentAt = (int) Cache::get('evolution_whatsapp_last_sent_at', 0);
-            $elapsed = time() - $lastSentAt;
-            if ($lastSentAt > 0 && $elapsed < $gapSeconds) {
-                $this->release($gapSeconds - $elapsed);
-
-                return;
-            }
+        if ($this->releasedForWhatsAppGap()) {
+            return;
         }
 
         $message = $whatsApp->buildCustomerOrderMessage($order);
         $result = $whatsApp->sendText($order->customer_phone, $message);
 
         if ($result['ok']) {
-            Cache::put('evolution_whatsapp_last_sent_at', time(), 300);
+            $this->markWhatsAppSent();
             $order->forceFill([
                 'whatsapp_status' => 'sent',
                 'whatsapp_sent_at' => now(),

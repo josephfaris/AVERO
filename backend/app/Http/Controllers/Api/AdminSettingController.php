@@ -19,7 +19,7 @@ class AdminSettingController extends Controller
             'shipping_fee' => (float) Setting::getValue('shipping_fee', 85),
             'announcement_text' => Setting::getValue('announcement_text', 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available'),
             'announcement_text_ar' => Setting::getValue('announcement_text_ar', 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام'),
-            'whatsapp_number' => Setting::getValue('whatsapp_number', '+201000000000'),
+            'whatsapp_number' => Setting::getValue('whatsapp_number', ''),
             'whatsapp_auto_confirm' => filter_var(
                 Setting::getValue('whatsapp_auto_confirm', config('services.evolution.enabled', false)),
                 FILTER_VALIDATE_BOOLEAN

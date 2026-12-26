@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\RestockAlert;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -328,6 +329,23 @@ class EvolutionWhatsAppService
             "Address: {$order->governorate} - {$order->address}",
             "\nReply *1* to confirm • رد بـ *1* لتأكيد الطلب",
         ]));
+    }
+
+    public function buildRestockMessage(RestockAlert $alert, string $productUrl): string
+    {
+        $storeName = (string) Setting::getValue('store_name', 'Avero');
+        $product = $alert->product;
+        $size = $alert->size ? " ({$alert->size})" : '';
+        $nameAr = $product->name_ar ?: $product->name;
+
+        $en = "Good news! *{$product->name}*{$size} is back in stock at *{$storeName}*.";
+        $ar = "خبر حلو! *{$nameAr}*{$size} متوفر تاني في *{$storeName}*.";
+
+        return implode("\n\n", match ($this->messageLang()) {
+            'en' => [$en, $productUrl],
+            'ar' => [$ar, $productUrl],
+            default => [$en, $ar, $productUrl],
+        });
     }
 
     public function buildAdminOrderMessage(Order $order): string
