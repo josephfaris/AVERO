@@ -117,6 +117,40 @@ export default function AdminSettingsPage() {
     };
   }, []);
 
+  // While a QR code is on screen: WhatsApp replaces it every few seconds, so keep it
+  // current, and close it as soon as the phone is linked.
+  const qrVisible = Boolean(waQr);
+  useEffect(() => {
+    if (!qrVisible) return undefined;
+    let active = true;
+    let busy = false;
+    let ticks = 0;
+    const timer = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      ticks += 1;
+      try {
+        const status = await apiRequest('/api/admin/whatsapp/status');
+        if (!active) return;
+        setWaStatus(status);
+        if (status.state === 'open') {
+          setWaQr(null);
+        } else if (ticks % 3 === 0) {
+          const data = await apiRequest('/api/admin/whatsapp/connect', { method: 'POST' });
+          if (active && data.base64) setWaQr(data.base64);
+        }
+      } catch {
+        // Keep the current code; the next tick tries again.
+      } finally {
+        busy = false;
+      }
+    }, 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [qrVisible]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
