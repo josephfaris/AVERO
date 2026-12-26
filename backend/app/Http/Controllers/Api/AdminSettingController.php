@@ -20,6 +20,15 @@ class AdminSettingController extends Controller
             'announcement_text' => Setting::getValue('announcement_text', 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available'),
             'announcement_text_ar' => Setting::getValue('announcement_text_ar', 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام'),
             'whatsapp_number' => Setting::getValue('whatsapp_number', '+201000000000'),
+            'whatsapp_auto_confirm' => filter_var(
+                Setting::getValue('whatsapp_auto_confirm', config('services.evolution.enabled', false)),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            'whatsapp_notify_admin' => filter_var(
+                Setting::getValue('whatsapp_notify_admin', config('services.evolution.notify_admin', true)),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            'whatsapp_message_lang' => Setting::getValue('whatsapp_message_lang', 'both'),
             'currency' => Setting::getValue('currency', 'EGP'),
         ]);
     }
@@ -34,11 +43,14 @@ class AdminSettingController extends Controller
             'announcement_text' => ['required', 'string', 'max:240'],
             'announcement_text_ar' => ['nullable', 'string', 'max:240'],
             'whatsapp_number' => ['required', 'string', 'max:30'],
+            'whatsapp_auto_confirm' => ['nullable', 'boolean'],
+            'whatsapp_notify_admin' => ['nullable', 'boolean'],
+            'whatsapp_message_lang' => ['nullable', 'string', 'in:ar,en,both'],
         ]);
 
         foreach ($validated as $key => $value) {
             if ($value !== null) {
-                Setting::setValue($key, $value);
+                Setting::setValue($key, is_bool($value) ? ($value ? '1' : '0') : $value);
             }
         }
 

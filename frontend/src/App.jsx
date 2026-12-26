@@ -18,6 +18,7 @@ const AccountPage = lazy(() => import('./pages/AccountPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const CustomerAuthPage = lazy(() => import('./pages/CustomerAuthPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const InfoPage = lazy(() => import('./pages/InfoPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage'));
@@ -64,6 +65,10 @@ export default function App() {
                         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/account" element={<AccountPage />} />
+                        <Route path="/shipping-returns" element={<InfoPage pageKey="shipping" />} />
+                        <Route path="/privacy-policy" element={<InfoPage pageKey="privacy" />} />
+                        <Route path="/terms" element={<InfoPage pageKey="terms" />} />
+                        <Route path="/faq" element={<InfoPage pageKey="faq" />} />
                       </Route>
 
                       {/* Admin Panel */}

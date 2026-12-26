@@ -16,7 +16,8 @@ class AdminProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Product::query()->with([
-            'category:id,name,name_ar,slug',
+            'category:id,parent_id,name,name_ar,slug',
+            'category.parent:id,name,name_ar,slug',
             'variants' => fn ($q) => $q->orderBy('id'),
         ]);
 
@@ -46,7 +47,8 @@ class AdminProductController extends Controller
             $this->syncVariantsFromRequest($product, $request, isCreate: true);
 
             return $product->fresh([
-                'category:id,name,name_ar,slug',
+                'category:id,parent_id,name,name_ar,slug',
+                'category.parent:id,name,name_ar,slug',
                 'variants' => fn ($q) => $q->orderBy('id'),
             ]);
         });
@@ -65,7 +67,8 @@ class AdminProductController extends Controller
             $this->syncVariantsFromRequest($product, $request, isCreate: false);
 
             return $product->fresh([
-                'category:id,name,name_ar,slug',
+                'category:id,parent_id,name,name_ar,slug',
+                'category.parent:id,name,name_ar,slug',
                 'variants' => fn ($q) => $q->orderBy('id'),
             ]);
         });
@@ -73,6 +76,41 @@ class AdminProductController extends Controller
         StorefrontCache::flush();
 
         return response()->json($product);
+    }
+
+    public function bulkStock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1'],
+            'product_ids.*' => ['integer', 'exists:products,id'],
+            'stock_per_variant' => ['required', 'integer', 'min:0', 'max:9999'],
+        ]);
+
+        $stock = (int) $validated['stock_per_variant'];
+        $ids = array_values(array_unique($validated['product_ids']));
+
+        DB::transaction(function () use ($ids, $stock) {
+            ProductVariant::query()
+                ->whereIn('product_id', $ids)
+                ->update(['stock' => $stock]);
+
+            $products = Product::query()->withCount('variants')->whereIn('id', $ids)->get();
+            foreach ($products as $product) {
+                if ($product->variants_count > 0) {
+                    $product->syncStockFromVariants();
+                } else {
+                    $product->update(['stock' => $stock]);
+                }
+            }
+        });
+
+        StorefrontCache::flush();
+
+        return response()->json([
+            'message' => "Updated stock for ".count($ids)." product(s).",
+            'updated_count' => count($ids),
+            'stock_per_variant' => $stock,
+        ]);
     }
 
     public function destroy(int $id): JsonResponse
@@ -127,7 +165,7 @@ class AdminProductController extends Controller
         }
         $images = array_values(array_unique(array_filter($images)));
         if (empty($images)) {
-            $images = ['/images/wearable-blanket.jpg'];
+            $images = ['/images/women-warmers.jpg'];
         }
 
         $colors = $this->parseJsonOrArray($request->input('colors'), $existing?->colors ?? [

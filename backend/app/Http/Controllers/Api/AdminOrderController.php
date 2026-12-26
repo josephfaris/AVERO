@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendOrderWhatsAppConfirmation;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\EvolutionWhatsAppService;
 use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -122,6 +124,41 @@ class AdminOrderController extends Controller
             'message' => 'Order status updated.',
             'order' => $order,
         ]);
+    }
+
+    public function sendWhatsApp(int $id, EvolutionWhatsAppService $whatsApp): JsonResponse
+    {
+        $order = Order::query()->with('items')->findOrFail($id);
+
+        if (! $whatsApp->isConfigured()) {
+            return response()->json([
+                'message' => 'Evolution API is not configured. Set EVOLUTION_API_URL, EVOLUTION_API_KEY, and EVOLUTION_API_INSTANCE in backend/.env.',
+            ], 422);
+        }
+
+        $result = $whatsApp->sendText(
+            $order->customer_phone,
+            $whatsApp->buildCustomerOrderMessage($order)
+        );
+
+        if ($result['ok']) {
+            $order->forceFill([
+                'whatsapp_status' => 'sent',
+                'whatsapp_sent_at' => now(),
+            ])->save();
+
+            return response()->json([
+                'message' => 'WhatsApp confirmation sent via Evolution API.',
+                'order' => $order->fresh('items'),
+            ]);
+        }
+
+        $order->forceFill(['whatsapp_status' => 'failed'])->save();
+
+        return response()->json([
+            'message' => $result['error'] ?? 'Could not send WhatsApp message.',
+            'order' => $order->fresh('items'),
+        ], 422);
     }
 
     public function destroy(int $id): JsonResponse

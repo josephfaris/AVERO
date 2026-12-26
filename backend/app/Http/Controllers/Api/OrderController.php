@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendOrderWhatsAppConfirmation;
 use App\Mail\NewOrderAdminMail;
 use App\Mail\OrderConfirmationCustomerMail;
 use App\Models\Coupon;
@@ -12,6 +13,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\ShippingZone;
+use App\Services\EvolutionWhatsAppService;
 use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -246,11 +248,26 @@ class OrderController extends Controller
             }
         }
 
+        $whatsappQueued = false;
+        try {
+            $whatsApp = app(EvolutionWhatsAppService::class);
+            if ($whatsApp->isAutoEnabled()) {
+                SendOrderWhatsAppConfirmation::dispatch($order->id);
+                $whatsappQueued = true;
+            }
+        } catch (\Throwable $e) {
+            Log::error('Failed to queue WhatsApp order confirmation', [
+                'order_number' => $order->order_number,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return response()->json([
             'message' => 'Order placed successfully.',
             'order' => $order,
             'email_queued' => $emailQueued,
             'email_notified' => $emailQueued,
+            'whatsapp_queued' => $whatsappQueued,
         ], 201);
     }
 

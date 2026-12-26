@@ -1,4 +1,4 @@
-import { CheckCircle2, Mail, Save, Truck } from 'lucide-react';
+import { CheckCircle2, LogOut, Mail, MessageCircle, QrCode, RefreshCw, Save, Send, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
@@ -9,10 +9,13 @@ const DEFAULT_SETTINGS = {
   store_name: 'Avero',
   admin_order_email: 'admin@avero.com',
   free_shipping_threshold: 2000,
-  shipping_fee: 85,
+  shipping_fee: 60,
   announcement_text: '',
   announcement_text_ar: '',
   whatsapp_number: '+201000000000',
+  whatsapp_auto_confirm: false,
+  whatsapp_notify_admin: true,
+  whatsapp_message_lang: 'both',
 };
 
 export default function AdminSettingsPage() {
@@ -26,6 +29,78 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  const [waStatus, setWaStatus] = useState(null);
+  const [waLoading, setWaLoading] = useState(false);
+  const [waQr, setWaQr] = useState(null);
+  const [waError, setWaError] = useState('');
+  const [waTestPhone, setWaTestPhone] = useState('');
+  const [waTestResult, setWaTestResult] = useState('');
+
+  const fetchWhatsAppStatus = async () => {
+    setWaLoading(true);
+    setWaError('');
+    try {
+      const data = await apiRequest('/api/admin/whatsapp/status');
+      setWaStatus(data);
+    } catch (err) {
+      setWaError(err.message || 'Could not check WhatsApp status.');
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
+  const handleWhatsAppConnect = async () => {
+    setWaLoading(true);
+    setWaError('');
+    setWaQr(null);
+    try {
+      const data = await apiRequest('/api/admin/whatsapp/connect', { method: 'POST' });
+      setWaQr(data.base64 || null);
+      if (!data.base64 && !data.code) {
+        setWaError('No QR code returned — instance may already be connected.');
+      }
+      await fetchWhatsAppStatus();
+    } catch (err) {
+      setWaError(err.message || 'Could not fetch QR code.');
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
+  const handleWhatsAppLogout = async () => {
+    if (!window.confirm('Disconnect the linked WhatsApp number?')) return;
+    setWaLoading(true);
+    setWaError('');
+    try {
+      await apiRequest('/api/admin/whatsapp/logout', { method: 'POST' });
+      setWaQr(null);
+      await fetchWhatsAppStatus();
+    } catch (err) {
+      setWaError(err.message || 'Could not disconnect.');
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
+  const handleWhatsAppTest = async () => {
+    const phone = waTestPhone.trim() || form.whatsapp_number;
+    if (!phone) return;
+    setWaLoading(true);
+    setWaError('');
+    setWaTestResult('');
+    try {
+      await apiRequest('/api/admin/whatsapp/test', {
+        method: 'POST',
+        body: { phone },
+      });
+      setWaTestResult(`Test message sent to ${phone}.`);
+    } catch (err) {
+      setWaError(err.message || 'Test message failed.');
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     cachedApiRequest('/api/admin/settings', { ttlMs: 60000 })
@@ -36,6 +111,7 @@ export default function AdminSettingsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    fetchWhatsAppStatus();
     return () => {
       active = false;
     };
@@ -187,7 +263,7 @@ export default function AdminSettingsPage() {
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
-            WhatsApp Support Number *
+            WhatsApp Support / Admin Alert Number *
           </label>
           <input
             type="text"
@@ -196,6 +272,149 @@ export default function AdminSettingsPage() {
             onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
             className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
           />
+        </div>
+
+        {/* Evolution API Automation Settings */}
+        <div className="pt-4 border-t border-sand space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-lg font-bold text-espresso flex items-center gap-2">
+                <MessageCircle className="w-5 h-5 text-emerald-600" />
+                Evolution API — WhatsApp Automation
+              </h2>
+              <p className="text-xs text-cocoa mt-0.5">
+                Automatically send order confirmation messages via your linked WhatsApp number (no Meta commercial registration needed).
+              </p>
+            </div>
+            {waStatus && (
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold capitalize ${
+                  waStatus.state === 'open'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : waStatus.state === 'not_configured'
+                      ? 'bg-sand text-cocoa'
+                      : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {waStatus.state === 'open'
+                  ? 'Connected'
+                  : waStatus.state === 'not_configured'
+                    ? 'Not Configured (.env)'
+                    : waStatus.state}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-cream rounded-2xl border border-sand p-4">
+            <label className="inline-flex items-center gap-2 text-sm text-espresso cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.whatsapp_auto_confirm)}
+                onChange={(e) => setForm({ ...form, whatsapp_auto_confirm: e.target.checked })}
+              />
+              <span>Auto-send on new order</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm text-espresso cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.whatsapp_notify_admin)}
+                onChange={(e) => setForm({ ...form, whatsapp_notify_admin: e.target.checked })}
+              />
+              <span>Alert admin WhatsApp</span>
+            </label>
+            <div>
+              <select
+                value={form.whatsapp_message_lang || 'both'}
+                onChange={(e) => setForm({ ...form, whatsapp_message_lang: e.target.value })}
+                className="w-full rounded-xl border border-sand bg-white px-3 py-1.5 text-xs font-semibold text-espresso"
+              >
+                <option value="both">Message Language: EN + AR</option>
+                <option value="ar">Message Language: Arabic</option>
+                <option value="en">Message Language: English</option>
+              </select>
+            </div>
+          </div>
+
+          {waError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              {waError}
+            </div>
+          )}
+          {waTestResult && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
+              {waTestResult}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={waLoading}
+              onClick={fetchWhatsAppStatus}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sand bg-white text-xs font-semibold text-espresso hover:bg-cream disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${waLoading ? 'animate-spin' : ''}`} />
+              Refresh Status
+            </button>
+            <button
+              type="button"
+              disabled={waLoading}
+              onClick={handleWhatsAppConnect}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Show QR Code
+            </button>
+            {waStatus?.state === 'open' && (
+              <button
+                type="button"
+                disabled={waLoading}
+                onClick={handleWhatsAppLogout}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 disabled:opacity-50"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Disconnect
+              </button>
+            )}
+          </div>
+
+          {waQr && (
+            <div className="p-4 rounded-2xl bg-white border border-sand inline-block text-center">
+              <p className="text-xs font-semibold text-espresso mb-2">
+                Scan with WhatsApp → Linked Devices
+              </p>
+              <img
+                src={waQr.startsWith('data:') ? waQr : `data:image/png;base64,${waQr}`}
+                alt="WhatsApp Evolution QR Code"
+                className="w-56 h-56 mx-auto rounded-xl border border-sand"
+              />
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={waTestPhone}
+              onChange={(e) => setWaTestPhone(e.target.value)}
+              placeholder={`Test phone (default: ${form.whatsapp_number})`}
+              className="flex-1 rounded-xl border border-sand bg-cream px-3.5 py-2 text-xs text-espresso"
+            />
+            <button
+              type="button"
+              disabled={waLoading}
+              onClick={handleWhatsAppTest}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold hover:bg-terracotta disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Send Test Message
+            </button>
+          </div>
+          <p className="text-[11px] text-cocoa/80">
+            Configure <code className="px-1 bg-cream rounded">EVOLUTION_API_URL</code>,{' '}
+            <code className="px-1 bg-cream rounded">EVOLUTION_API_KEY</code>, and{' '}
+            <code className="px-1 bg-cream rounded">EVOLUTION_API_INSTANCE</code> in{' '}
+            <code className="px-1 bg-cream rounded">backend/.env</code> (API key stays secret on the server).
+          </p>
         </div>
 
         <div className="pt-2">

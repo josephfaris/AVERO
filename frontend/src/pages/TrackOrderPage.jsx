@@ -1,12 +1,15 @@
-import { CheckCircle2, Package, Search, Truck, XCircle } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Package, Search, Truck, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/api';
+import { buildCustomerOrderInquiryMessage, buildWhatsAppUrl } from '../lib/whatsapp';
 
 export default function TrackOrderPage() {
   const [searchParams] = useSearchParams();
-  const { t, formatPrice, translateGov, translateColor, translateSize } = useLanguage();
+  const { config } = useStore();
+  const { lang, t, formatPrice, translateGov, translateColor, translateSize } = useLanguage();
   const [orderNumber, setOrderNumber] = useState(searchParams.get('order') || '');
   const [phone, setPhone] = useState(searchParams.get('phone') || '');
   const [order, setOrder] = useState(null);
@@ -181,6 +184,26 @@ export default function TrackOrderPage() {
               <span className="text-terracotta">{formatPrice(order.total)}</span>
             </div>
           </div>
+
+          {buildWhatsAppUrl(
+            config.whatsapp_number,
+            buildCustomerOrderInquiryMessage(order, lang)
+          ) && (
+            <div className="flex justify-end">
+              <a
+                href={buildWhatsAppUrl(
+                  config.whatsapp_number,
+                  buildCustomerOrderInquiryMessage(order, lang)
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                {t('whatsappSupportOrder')}
+              </a>
+            </div>
+          )}
         </div>
       )}
     </div>

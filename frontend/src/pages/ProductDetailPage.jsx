@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Heart, Minus, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
+import { Bell, Check, ChevronDown, Heart, Minus, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
@@ -37,6 +37,38 @@ export default function ProductDetailPage() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState('');
+
+  const [notifyContact, setNotifyContact] = useState('');
+  const [notifyName, setNotifyName] = useState('');
+  const [notifySaving, setNotifySaving] = useState(false);
+  const [notifySuccess, setNotifySuccess] = useState('');
+  const [notifyError, setNotifyError] = useState('');
+
+  const handleNotifySubmit = async (e) => {
+    e.preventDefault();
+    if (!notifyContact.trim()) return;
+    setNotifySaving(true);
+    setNotifyError('');
+    setNotifySuccess('');
+    try {
+      const res = await apiRequest(`/api/products/${slug}/notify`, {
+        method: 'POST',
+        body: {
+          contact: notifyContact.trim(),
+          customer_name: notifyName.trim() || undefined,
+          variant_id: activeVariant?.id || undefined,
+          size: selectedSize || undefined,
+        },
+      });
+      setNotifySuccess(res.message || 'We will notify you when back in stock!');
+      setNotifyContact('');
+      setNotifyName('');
+    } catch (err) {
+      setNotifyError(err.message || 'Could not save your request.');
+    } finally {
+      setNotifySaving(false);
+    }
+  };
 
   useEffect(() => {
     if (customer && !reviewForm.author_name) {
@@ -147,7 +179,7 @@ export default function ProductDetailPage() {
   const productSubtitle = loc(product, 'subtitle');
   const productDescription = loc(product, 'description');
   const productFabricCare = loc(product, 'fabric_care');
-  const images = product.images?.length ? product.images : ['/images/wearable-blanket.jpg'];
+  const images = product.images?.length ? product.images : ['/images/women-warmers.jpg'];
   const hasDiscount =
     product.compare_at_price && Number(product.compare_at_price) > effectivePrice;
   const savings = hasDiscount ? Number(product.compare_at_price) - effectivePrice : 0;
@@ -218,11 +250,19 @@ export default function ProductDetailPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 pb-24 md:pb-12">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-cocoa mb-6">
+      <nav className="flex flex-wrap items-center gap-2 text-xs text-cocoa mb-6">
         <Link to="/" className="hover:text-terracotta">
           {t('navHome')}
         </Link>
         <span>/</span>
+        {product.category?.parent && (
+          <>
+            <Link to={`/category/${product.category.parent.slug}`} className="hover:text-terracotta">
+              {loc(product.category.parent, 'name')}
+            </Link>
+            <span>/</span>
+          </>
+        )}
         {product.category && (
           <>
             <Link to={`/category/${product.category.slug}`} className="hover:text-terracotta">
@@ -237,12 +277,19 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
         {/* Image Gallery */}
         <div className="lg:col-span-6 space-y-3">
-          <div className="aspect-square rounded-3xl overflow-hidden bg-white border border-sand shadow-sm">
+          <div className="relative aspect-square rounded-3xl overflow-hidden bg-white border border-sand shadow-sm">
             <img
               src={images[activeImage] || images[0]}
               alt={productName}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top"
             />
+            {effectiveStock <= 0 && (
+              <div className="absolute top-4 start-4">
+                <span className="px-4 py-1.5 rounded-full bg-espresso text-cream text-xs font-bold shadow-md">
+                  {t('outOfStock')}
+                </span>
+              </div>
+            )}
           </div>
 
           {images.length > 1 && (
@@ -443,6 +490,50 @@ export default function ProductDetailPage() {
             >
               {t('orderNowCod')}
             </button>
+
+            {effectiveStock <= 0 && (
+              <form
+                onSubmit={handleNotifySubmit}
+                className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-espresso">
+                  <Bell className="w-4 h-4 text-terracotta shrink-0" />
+                  <span>{t('notifyMeTitle')}</span>
+                </div>
+                <p className="text-[11px] text-cocoa leading-relaxed">{t('notifyMeDesc')}</p>
+                {notifySuccess ? (
+                  <div className="p-2.5 rounded-xl bg-sage/15 text-sage text-xs font-semibold">
+                    {notifySuccess}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input
+                      type="text"
+                      value={notifyName}
+                      onChange={(e) => setNotifyName(e.target.value)}
+                      placeholder={t('notifyNamePh')}
+                      className="sm:col-span-4 rounded-xl border border-sand bg-white px-3 py-2 text-xs text-espresso"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={notifyContact}
+                      onChange={(e) => setNotifyContact(e.target.value)}
+                      placeholder={t('notifyContactPh')}
+                      className="sm:col-span-5 rounded-xl border border-sand bg-white px-3 py-2 text-xs text-espresso"
+                    />
+                    <button
+                      type="submit"
+                      disabled={notifySaving}
+                      className="sm:col-span-3 rounded-xl bg-terracotta text-white text-xs font-semibold py-2 px-3 hover:bg-terracotta-dark disabled:opacity-50"
+                    >
+                      {notifySaving ? '...' : t('notifyMeBtn')}
+                    </button>
+                  </div>
+                )}
+                {notifyError && <p className="text-[11px] text-red-600">{notifyError}</p>}
+              </form>
+            )}
           </div>
 
           {/* Delivery Perks */}

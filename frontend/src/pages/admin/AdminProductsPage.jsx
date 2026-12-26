@@ -1,4 +1,4 @@
-import { Edit3, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { Bell, Edit3, MessageCircle, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -8,6 +8,7 @@ import {
   peekApiCache,
   setApiCache,
 } from '../../lib/api';
+import { buildWhatsAppUrl } from '../../lib/whatsapp';
 
 const EMPTY_FORM = {
   category_id: '',
@@ -22,7 +23,7 @@ const EMPTY_FORM = {
   price: '',
   compare_at_price: '',
   stock: 20,
-  image_url: '/images/wearable-blanket.jpg',
+  image_url: '/images/women-warmers.jpg',
   sizes_text: 'One Size',
   colors_text: 'Terracotta:#C45D3E, Oatmeal Cream:#E5DDD0',
   is_featured: false,
@@ -61,6 +62,61 @@ export default function AdminProductsPage() {
   const [variants, setVariants] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alerts, setAlerts] = useState([]);
+  const [alertsCount, setAlertsCount] = useState(0);
+
+  const loadAlerts = useCallback(async () => {
+    try {
+      const res = await apiRequest('/api/admin/restock-alerts');
+      setAlerts(res.data || []);
+      setAlertsCount(res.count || 0);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAlerts();
+  }, [loadAlerts]);
+
+  const handleBulkStock = async (stockValue) => {
+    if (products.length === 0) return;
+    const label =
+      stockValue === 0
+        ? `Mark all ${products.length} shown product(s) as Out of Stock (0)?`
+        : `Set stock to ${stockValue} per variant for all ${products.length} shown product(s)?`;
+    if (!window.confirm(label)) return;
+    setBulkBusy(true);
+    try {
+      await apiRequest('/api/admin/products/bulk-stock', {
+        method: 'PATCH',
+        body: {
+          product_ids: products.map((p) => p.id),
+          stock_per_variant: stockValue,
+        },
+      });
+      invalidateApiCache('/api/admin/products');
+      invalidateApiCache('/api/admin/dashboard');
+      invalidateApiCache('/api/home');
+      await loadProducts(true);
+    } catch (err) {
+      alert(err.message || 'Bulk stock update failed.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleDeleteAlert = async (alertId) => {
+    try {
+      await apiRequest(`/api/admin/restock-alerts/${alertId}`, { method: 'DELETE' });
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
+      setAlertsCount((c) => Math.max(0, c - 1));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -165,7 +221,7 @@ export default function AdminProductsPage() {
       price: String(product.price),
       compare_at_price: product.compare_at_price ? String(product.compare_at_price) : '',
       stock: product.stock,
-      image_url: product.images?.[0] || '/images/wearable-blanket.jpg',
+      image_url: product.images?.[0] || '/images/women-warmers.jpg',
       sizes_text: Array.isArray(product.sizes) ? product.sizes.join(', ') : 'One Size',
       colors_text: formatColorsText(product.colors),
       is_featured: Boolean(product.is_featured),
@@ -321,25 +377,59 @@ export default function AdminProductsPage() {
           </h1>
           <p className="text-sm text-cocoa mt-0.5">{t('productsSub')}</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta text-white text-sm font-semibold hover:bg-terracotta-dark transition"
-        >
-          <Plus className="w-4 h-4" />
-          {t('addProduct')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              loadAlerts();
+              setAlertsOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-sand bg-white text-espresso text-sm font-semibold hover:border-terracotta transition"
+          >
+            <Bell className="w-4 h-4 text-terracotta" />
+            Restock Alerts ({alertsCount})
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta text-white text-sm font-semibold hover:bg-terracotta-dark transition"
+          >
+            <Plus className="w-4 h-4" />
+            {t('addProduct')}
+          </button>
+        </div>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="w-4 h-4 text-cocoa/60 absolute start-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('searchProductsPh')}
-          className="w-full ps-9 pe-3.5 py-2.5 rounded-xl border border-sand bg-white text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
-        />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="relative max-w-sm flex-1">
+          <Search className="w-4 h-4 text-cocoa/60 absolute start-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('searchProductsPh')}
+            className="w-full ps-9 pe-3.5 py-2.5 rounded-xl border border-sand bg-white text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={bulkBusy || products.length === 0}
+            onClick={() => handleBulkStock(0)}
+            className="px-3.5 py-2 rounded-xl border border-sand bg-white text-xs font-semibold text-espresso hover:bg-red-50 hover:text-red-600 hover:border-red-200 disabled:opacity-40 transition"
+          >
+            Set All Out of Stock (0)
+          </button>
+          <button
+            type="button"
+            disabled={bulkBusy || products.length === 0}
+            onClick={() => handleBulkStock(10)}
+            className="px-3.5 py-2 rounded-xl border border-sand bg-white text-xs font-semibold text-espresso hover:bg-sage/10 hover:text-sage hover:border-sage/30 disabled:opacity-40 transition"
+          >
+            Set All In Stock (10/size)
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-sand overflow-hidden shadow-xs">
@@ -368,11 +458,11 @@ export default function AdminProductsPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <img
-                          src={product.images?.[0] || '/images/wearable-blanket.jpg'}
+                          src={product.images?.[0] || '/images/women-warmers.jpg'}
                           alt=""
                           loading="lazy"
                           decoding="async"
-                          className="w-12 h-12 rounded-xl object-cover bg-cream border border-sand shrink-0"
+                          className="w-12 h-12 rounded-xl object-cover object-top bg-cream border border-sand shrink-0"
                         />
                         <div>
                           <div className="font-semibold text-espresso">{loc(product, 'name')}</div>
@@ -392,7 +482,11 @@ export default function AdminProductsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-cocoa">
-                      {product.category ? loc(product.category, 'name') : ''}
+                      {product.category
+                        ? product.category.parent
+                          ? `${loc(product.category.parent, 'name')} → ${loc(product.category, 'name')}`
+                          : loc(product.category, 'name')
+                        : ''}
                     </td>
                     <td className="px-4 py-3 font-semibold text-espresso">
                       {formatPrice(product.price)}
@@ -451,6 +545,85 @@ export default function AdminProductsPage() {
           </table>
         </div>
       </div>
+
+      {/* Restock Alerts Modal */}
+      {alertsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-espresso/50 backdrop-blur-xs"
+            onClick={() => setAlertsOpen(false)}
+          />
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl border border-sand shadow-2xl z-10 max-h-[85vh] overflow-y-auto">
+            <div className="px-6 py-4 border-b border-sand flex items-center justify-between sticky top-0 bg-white">
+              <h2 className="font-serif text-xl font-bold text-espresso flex items-center gap-2">
+                <Bell className="w-5 h-5 text-terracotta" />
+                Restock Alerts ({alertsCount})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAlertsOpen(false)}
+                className="p-2 rounded-lg text-cocoa hover:bg-cream"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6">
+              {alerts.length === 0 ? (
+                <div className="text-center py-10 text-sm text-cocoa">
+                  No customers waiting for restock alerts yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-sand">
+                  {alerts.map((a) => {
+                    const waLink =
+                      a.channel === 'phone'
+                        ? buildWhatsAppUrl(
+                            a.contact,
+                            `Hi ${a.customer_name || ''}! Good news from Avero — ${a.product?.name || 'your item'} is back in stock!`
+                          )
+                        : '';
+                    return (
+                      <div key={a.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-espresso truncate">
+                            {a.product ? loc(a.product, 'name') : 'Deleted product'}
+                          </div>
+                          <div className="text-xs text-cocoa">
+                            {a.customer_name ? `${a.customer_name} • ` : ''}
+                            <strong>{a.contact}</strong>
+                            {a.size ? ` • Size: ${a.size}` : ''}
+                          </div>
+                        </div>
+                        <div className="inline-flex items-center gap-1.5 shrink-0">
+                          {waLink && (
+                            <a
+                              href={waLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"
+                              title="Notify on WhatsApp"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAlert(a.id)}
+                            className="p-2 rounded-lg text-cocoa hover:bg-red-50 hover:text-red-600"
+                            title="Remove alert"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Create/Edit Product Modal */}
       {modalOpen && (
@@ -520,7 +693,9 @@ export default function AdminProductsPage() {
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {loc(c, 'name')}
+                        {c.parent
+                          ? `${loc(c.parent, 'name')} → ${loc(c, 'name')}`
+                          : loc(c, 'name')}
                       </option>
                     ))}
                   </select>
@@ -602,7 +777,7 @@ export default function AdminProductsPage() {
                     type="text"
                     value={form.image_url}
                     onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                    placeholder="/images/wearable-blanket.jpg"
+                    placeholder="/images/women-warmers.jpg"
                     className="w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm"
                   />
                 </div>

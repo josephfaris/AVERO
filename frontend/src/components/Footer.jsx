@@ -71,6 +71,28 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/shipping-returns" className="hover:text-terracotta transition">
+                  {t('footerShippingPolicy') !== 'footerShippingPolicy'
+                    ? t('footerShippingPolicy')
+                    : 'Shipping & Returns'}
+                </Link>
+              </li>
+              <li>
+                <Link to="/faq" className="hover:text-terracotta transition">
+                  {t('footerFaq') !== 'footerFaq' ? t('footerFaq') : 'FAQ'}
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy-policy" className="hover:text-terracotta transition">
+                  {t('footerPrivacy') !== 'footerPrivacy' ? t('footerPrivacy') : 'Privacy Policy'}
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms" className="hover:text-terracotta transition">
+                  {t('footerTerms') !== 'footerTerms' ? t('footerTerms') : 'Terms & Conditions'}
+                </Link>
+              </li>
+              <li>
                 <Link to="/admin" className="hover:text-terracotta transition">
                   {t('navAdminPanel')}
                 </Link>

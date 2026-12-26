@@ -32,6 +32,8 @@ class Order extends Model
         'coupon_id',
         'coupon_code',
         'status',
+        'whatsapp_status',
+        'whatsapp_sent_at',
         'subtotal',
         'discount_amount',
         'shipping_fee',
@@ -45,6 +47,7 @@ class Order extends Model
             'discount_amount' => 'float',
             'shipping_fee' => 'float',
             'total' => 'float',
+            'whatsapp_sent_at' => 'datetime',
         ];
     }
 

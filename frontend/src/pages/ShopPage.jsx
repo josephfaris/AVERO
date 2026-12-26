@@ -32,7 +32,7 @@ export default function ShopPage() {
         if (slug) params.set('category', slug);
         if (search) params.set('search', search);
         if (sort) params.set('sort', sort);
-        params.set('per_page', '48');
+        params.set('per_page', '60');
 
         const res = await cachedApiRequest(`/api/products?${params.toString()}`, { ttlMs: 25000 });
         if (active) {
@@ -50,7 +50,27 @@ export default function ShopPage() {
     };
   }, [slug, search, sort]);
 
-  const currentCategory = categories.find((c) => c.slug === slug);
+  let currentCategory = null;
+  let activeParent = null;
+  for (const cat of categories) {
+    if (cat.slug === slug) {
+      currentCategory = cat;
+      activeParent = cat;
+      break;
+    }
+    const child = (cat.children || []).find((c) => c.slug === slug);
+    if (child) {
+      currentCategory = child;
+      activeParent = cat;
+      break;
+    }
+  }
+
+  const pageTitle = currentCategory
+    ? activeParent && activeParent.id !== currentCategory.id
+      ? `${loc(activeParent, 'name')} — ${loc(currentCategory, 'name')}`
+      : loc(currentCategory, 'name')
+    : t('shopAllTitle');
 
   const handleSortChange = (nextSort) => {
     const next = new URLSearchParams(searchParams);
@@ -84,38 +104,72 @@ export default function ShopPage() {
           {t('shopEyebrow')}
         </p>
         <h1 className="font-serif text-3xl sm:text-4xl font-bold text-espresso">
-          {currentCategory ? loc(currentCategory, 'name') : t('shopAllTitle')}
+          {pageTitle}
         </h1>
         <p className="text-sm sm:text-base text-cocoa mt-2 max-w-2xl">
           {currentCategory ? loc(currentCategory, 'description') : t('shopAllDesc')}
         </p>
       </div>
 
-      {/* Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-6">
-        <Link
-          to="/shop"
-          className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
-            !slug
-              ? 'bg-espresso text-cream border-espresso'
-              : 'bg-white text-cocoa border-sand hover:border-espresso/40'
-          }`}
-        >
-          {t('footerAllWarmers')}
-        </Link>
-        {categories.map((cat) => (
+      {/* Main Category Pills */}
+      <div className="space-y-2.5 mb-6">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           <Link
-            key={cat.id}
-            to={`/category/${cat.slug}`}
+            to="/shop"
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
-              slug === cat.slug
+              !slug
                 ? 'bg-espresso text-cream border-espresso'
                 : 'bg-white text-cocoa border-sand hover:border-espresso/40'
             }`}
           >
-            {loc(cat, 'name')}
+            {t('footerAllWarmers')}
           </Link>
-        ))}
+          {categories.map((cat) => {
+            const isSelected = activeParent?.id === cat.id;
+            return (
+              <Link
+                key={cat.id}
+                to={`/category/${cat.slug}`}
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
+                  isSelected
+                    ? 'bg-espresso text-cream border-espresso'
+                    : 'bg-white text-cocoa border-sand hover:border-espresso/40'
+                }`}
+              >
+                {loc(cat, 'name')}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Subcategory Pills */}
+        {activeParent && Array.isArray(activeParent.children) && activeParent.children.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <Link
+              to={`/category/${activeParent.slug}`}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                slug === activeParent.slug
+                  ? 'bg-terracotta text-white border-terracotta'
+                  : 'bg-cream text-cocoa border-sand hover:border-terracotta/50'
+              }`}
+            >
+              {t('allInCategory', { name: loc(activeParent, 'name') })}
+            </Link>
+            {activeParent.children.map((child) => (
+              <Link
+                key={child.id}
+                to={`/category/${child.slug}`}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                  slug === child.slug
+                    ? 'bg-terracotta text-white border-terracotta'
+                    : 'bg-cream text-cocoa border-sand hover:border-terracotta/50'
+                }`}
+              >
+                {loc(child, 'name')}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Filter & Sort Toolbar */}

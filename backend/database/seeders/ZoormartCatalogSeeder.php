@@ -1,0 +1,155 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Support\StorefrontCache;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
+
+class ZoormartCatalogSeeder extends Seeder
+{
+    /**
+     * Imports all 44 product names & prices from zoormart.com mapped into Avero's
+     * Men / Women / Kids -> Warmers / Thermal / Pajamas hierarchy, with Arabic titles.
+     * Uses freshly generated Avero model placeholder images (never hotlinking zoormart photos).
+     * All products & variants start Out of Stock (stock = 0).
+     */
+    public function run(): void
+    {
+        $categories = Category::query()->get()->keyBy('slug');
+
+        $items = [
+            // --- WOMEN: WARMERS ---
+            ['cat' => 'women-warmers', 'name' => 'PI-1775 | Beige & Hot Pink Speckled Plush Long Bathrobe – Belted Shawl-Collar Lounge Robe', 'name_ar' => 'PI-1775 | روب طويل قطيفة بيج منقّط بينك بحزام وياقة شال', 'price' => 1679, 'img' => '/images/women-plush-robe.jpg', 'sizes' => ['S/M', 'L/XL'], 'featured' => true, 'bestseller' => true],
+            ['cat' => 'women-warmers', 'name' => 'DI-7132 | Red & Black Buffalo Plaid Hooded Wearable Blanket Cape & Lounge Poncho', 'name_ar' => 'DI-7132 | دفاية بونشو / كاب كاروه أحمر في أسود بكابيشو', 'price' => 809, 'img' => '/images/women-plaid-poncho.jpg', 'sizes' => ['One Size'], 'featured' => true, 'bestseller' => true],
+            ['cat' => 'women-warmers', 'name' => "MI-2068 | Women's Hooded Plush Velvet Wearable Blanket Cape & Lounge Poncho", 'name_ar' => 'MI-2068 | دفاية كاب قطيفة ناعمة بكابيشو للسيدات', 'price' => 599, 'img' => '/images/women-warmers.jpg', 'sizes' => ['One Size'], 'featured' => false, 'bestseller' => true],
+            ['cat' => 'women-warmers', 'name' => 'PI-1855 | Camel Faux-Fur Zip-Up Knit Cardigan & Paisley Print Loungewear Set', 'name_ar' => 'PI-1855 | طقم كارديجان فرو كاميل بسحاب مع بيجاما مشجرة', 'price' => 1689, 'img' => '/images/women-velvet-3pc.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'women-warmers', 'name' => 'PR-6610 | Dusty Rose Velvet Lace Camisole 3-Piece Loungewear Set with Ribbed Faux-Fur Jacket', 'name_ar' => 'PR-6610 | طقم منزلي 3 قطع قطيفة روز بدانتيل وجاكيت فرو', 'price' => 2297, 'img' => '/images/women-velvet-3pc.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-warmers', 'name' => 'PR-6640 | Festive Red Plush Zip-Up 3-Piece Holiday Loungewear Set', 'name_ar' => 'PR-6640 | طقم شتوي 3 قطع قطيفة أحمر بسحاب', 'price' => 1869, 'img' => '/images/women-red-henley-plaid.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-warmers', 'name' => 'Women Plush Hooded Bathrobe | SHT-3160', 'name_ar' => 'SHT-3160 | روب قطيفة حريمي بكابيشو', 'price' => 1249, 'img' => '/images/women-plush-robe.jpg', 'sizes' => ['S/M', 'L/XL'], 'featured' => false, 'bestseller' => false],
+
+            // --- WOMEN: THERMAL ---
+            ['cat' => 'women-thermal', 'name' => 'Women Cotton Thermal Set – Light Lining', 'name_ar' => 'طقم ثيرمال حريمي قطن ببطانة خفيفة', 'price' => 749, 'img' => '/images/women-thermal.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => true, 'bestseller' => true],
+            ['cat' => 'women-thermal', 'name' => 'RO | Ribbed Velvet Lace-Trim V-Neck Two-Piece Winter Loungewear Set', 'name_ar' => 'RO | طقم شتوي قطعتين قطيفة مضلع بدانتيل وياقة V', 'price' => 1249, 'img' => '/images/women-thermal.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-thermal', 'name' => 'TA-985 | Ribbed Bell-Sleeve Top with Wide-Leg Loungewear Co-ord Set', 'name_ar' => 'TA-985 | طقم مضلع بأكمام واسعة وبنطلون وايد ليج', 'price' => 949, 'img' => '/images/women-thermal.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+
+            // --- WOMEN: PAJAMAS ---
+            ['cat' => 'women-pajamas', 'name' => 'SM-6329 | Women\'s Red "Happiness Comes With snowflakes" Penguin Velvet Pajama Set', 'name_ar' => 'SM-6329 | بيجاما حريمي قطيفة حمراء بطبعة بطريق وثلوج', 'price' => 1409, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0610 | "darling" Velvet Crewneck Top & Border-Print Wide-Leg Loungewear Set', 'name_ar' => 'CO-0610 | طقم منزلي قطيفة بنطلون واسع بطبعة darling', 'price' => 1469, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0645 | "ARE COMING" Crewneck Top & Plaid Wide-Leg Loungewear Set', 'name_ar' => 'CO-0645 | طقم منزلي توب وبنطلون كاروه واسع', 'price' => 1469, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0642 | California Varsity Stripe Crewneck Sweatshirt & Wide-Leg Lounge Set', 'name_ar' => 'CO-0642 | طقم سويت شيرت كاليفورنيا وبنطلون واسع', 'price' => 1809, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0808 | Plus-Size Embroidered Velvet Crewneck Top & Lace-Hem Loungewear Set', 'name_ar' => 'CO-0808 | طقم مقاسات خاصة قطيفة مطرزة بدانتيل', 'price' => 1589, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['3XL', '4XL', '5XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0836 | Plus-Size Slate Blue Velvet Top & Tile Floral Wide-Leg Loungewear Set', 'name_ar' => 'CO-0836 | بيجاما مقاسات خاصة قطيفة أزرق سلات وبنطلون مشجر واسع', 'price' => 1589, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0845 | Plus-Size Floral Velvet Crewneck Top & Wide-Leg Loungewear Set', 'name_ar' => 'CO-0845 | بيجاما مقاسات خاصة قطيفة مشجرة وبنطلون واسع', 'price' => 1589, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => "SM-6256 | Women's Red Ribbed Henley Top & Buffalo Plaid Drawstring Pajama Set", 'name_ar' => 'SM-6256 | بيجاما حريمي تيشيرت هينلي أحمر وبنطلون كاروه', 'price' => 1949, 'img' => '/images/women-red-henley-plaid.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'PI-1400 | Coral & Black Palm Leaf 3-Piece Lace-Trim Camisole, Fluffy Cardigan & Pants Loungewear Set', 'name_ar' => 'PI-1400 | طقم 3 قطع كورال في أسود بكارديجان ناعم ودانتيل', 'price' => 1729, 'img' => '/images/women-velvet-3pc.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'SH-3253 | Unisex Red & Black Buffalo Plaid Wide-Leg Plush Pajama Pants', 'name_ar' => 'SH-3253 | بنطلون بيجاما قطيفة كاروه أحمر في أسود (للجنسين)', 'price' => 449, 'img' => '/images/women-plaid-poncho.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'MO-3109 | Soft Blue & Cream Striped Button-Up Pajama Set with Embroidered Bunny Patch', 'name_ar' => 'MO-3109 | بيجاما أزرق فاتح وكريمي مخططة بأزرار وتطريز أرنب', 'price' => 1049, 'img' => '/images/women-blue-striped-bunny.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'MO-2845 | Soft White Hello Kitty Print Button-Up Pajama Set with Plush Pocket Patch & Hair Band', 'name_ar' => 'MO-2845 | بيجاما بيضاء طبعة هيلو كيتي بأزرار وتوكة شعر', 'price' => 979, 'img' => '/images/women-blue-striped-bunny.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Moon Home Wear MO-3103 – Plush Polka Dot Pajama Set with Pink Collar', 'name_ar' => 'MO-3103 | بيجاما قطيفة منقطة بياقة بينك من مون', 'price' => 979, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'NI-0167 | Ribbed Half-Zip Striped Tracksuit & Loungewear Co-ord Set', 'name_ar' => 'NI-0167 | طقم منزلي مضلع مخطط بنصف سحاب', 'price' => 1149, 'img' => '/images/women-thermal.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Blush Pink Ribbed Loungewear Set', 'name_ar' => 'طقم منزلي مضلع لون بينك هادئ', 'price' => 1870, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Burgundy Ribbed Polo Collar Loungewear Set', 'name_ar' => 'طقم منزلي مضلع عنابي بياقة بولو', 'price' => 1900, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Cozy Cream Ribbed Patchwork Loungewear Set', 'name_ar' => 'طقم منزلي مضلع كريمي بتصميم باتش وورك', 'price' => 1880, 'img' => '/images/women-thermal.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Women Soft Fleece Printed Winter Pajama Set | SML-6311', 'name_ar' => 'SML-6311 | بيجاما شتوية فليس ناعمة مشجرة للسيدات', 'price' => 1359, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => "Women's Pajamas Ke-406", 'name_ar' => 'بيجاما حريمي Ke-406', 'price' => 1270, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => "Women's Pajamas Be-7545", 'name_ar' => 'بيجاما حريمي Be-7545', 'price' => 2320, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Women Plush Heart-Print Loungewear Set | SHT-3123', 'name_ar' => 'SHT-3123 | طقم بيجاما قطيفة بطبعة قلوب للسيدات', 'price' => 1589, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'Women Plush Hooded Loungewear Set | SHT-3130', 'name_ar' => 'SHT-3130 | طقم منزلي قطيفة بكابيشو للسيدات', 'price' => 1589, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+
+            // --- MEN: WARMERS / PAJAMAS / THERMAL ---
+            ['cat' => 'men-warmers', 'name' => "WH-45308 | Unisex Cream & Blue Plush Hooded Dragon Onesie Pajama – Men's & Women's Kigurumi Jumpsuit", 'name_ar' => 'WH-45308 | سالوبيت دفاية تنين قطيفة كريمي في أزرق (للجنسين)', 'price' => 749, 'img' => '/images/men-warmers.jpg', 'sizes' => ['S/M', 'L/XL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'men-warmers', 'name' => 'CO-114 | Men\'s Brown & Cream "Believe Then Become" Color-Block Hoodie & Sweatpants Set', 'name_ar' => 'CO-114 | ترنج رجالي هودي وبنطلون بني في كريمي', 'price' => 2039, 'img' => '/images/men-warmers.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'men-pajamas', 'name' => "ST-7038 | Men's Chevron Zip-Up Track Jacket & Side-Stripe Pants Set", 'name_ar' => 'ST-7038 | ترنج رجالي جاكيت بسحاب وتصميم شيفرون', 'price' => 2039, 'img' => '/images/men-chevron-tracksuit.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'men-pajamas', 'name' => 'CO-124 | Men\'s Burgundy & Navy "Staying" Two-Tone Hoodie & Sweatpants Tracksuit Set', 'name_ar' => 'CO-124 | ترنج رجالي هودي عنابي في كحلي', 'price' => 2039, 'img' => '/images/men-twotone-tracksuit.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'men-pajamas', 'name' => 'CO-128 | Men\'s Navy Blue White-Piped "PAIN" Patch Hoodie & Wide-Leg Tracksuit Set', 'name_ar' => 'CO-128 | ترنج رجالي كحلي ببايبينج أبيض وبنطلون واسع', 'price' => 2039, 'img' => '/images/men-chevron-tracksuit.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'men-pajamas', 'name' => 'CO-120 | Men\'s Black "93 IN.ARES" Contrast-Piping Hoodie & Wide-Leg Tracksuit Set', 'name_ar' => 'CO-120 | ترنج رجالي أسود ببايبينج أبيض وبنطلون واسع', 'price' => 2039, 'img' => '/images/men-black-tracksuit.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'men-thermal', 'name' => "CO-104 | Men's Black Triple-Stripe Hoodie & Jogger Tracksuit Set", 'name_ar' => 'CO-104 | ترنج رجالي أسود بثلاث خطوط وهودي', 'price' => 2039, 'img' => '/images/men-thermal.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
+
+            // --- KIDS: THERMAL ---
+            ['cat' => 'kids-thermal', 'name' => 'Kids Premium Cotton Thermal Underwear Set | Boys', 'name_ar' => 'طقم ثيرمال قطني فاخر للأولاد', 'price' => 475, 'img' => '/images/kids-thermal.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'kids-thermal', 'name' => 'Kids Premium Cotton Thermal Underwear Set | Girls', 'name_ar' => 'طقم ثيرمال قطني فاخر للبنات', 'price' => 475, 'img' => '/images/kids-thermal.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-thermal', 'name' => 'Kids Premium Cotton Thermal Underwear Set – Boys & Girls | Ages 2–16 Years', 'name_ar' => 'طقم ثيرمال قطني فاخر للأطفال (أولاد وبنات) سن 2 إلى 16 سنة', 'price' => 485, 'img' => '/images/kids-thermal.jpg', 'sizes' => ['2-4 Yrs', '4-7 Yrs', '8-12 Yrs', '12-16 Yrs'], 'featured' => false, 'bestseller' => false],
+
+            // --- KIDS: PAJAMAS & WARMERS ---
+            ['cat' => 'kids-warmers', 'name' => 'Girls Cherry Print Winter Sweatshirt & Pants Set | CO-0305', 'name_ar' => 'CO-0305 | طقم شتوي بناتي سويت شيرت وبنطلون بطبعة كرز', 'price' => 1269, 'img' => '/images/kids-cherry-pajama.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => true, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Youth Pajama Set with Striped Pants', 'name_ar' => 'بيجاما شبابي / أطفال ببنطلون مخطط', 'price' => 1110, 'img' => '/images/kids-pajama-striped.jpg', 'sizes' => ['6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Youth Pajama Set with Cherry Striped Pants', 'name_ar' => 'بيجاما شبابي / أطفال ببنطلون مخطط وطبعة كرز', 'price' => 1230, 'img' => '/images/kids-cherry-pajama.jpg', 'sizes' => ['6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Plush Kids Pajama Set with Plaid Pants', 'name_ar' => 'بيجاما أطفال قطيفة ببنطلون كاروه', 'price' => 910, 'img' => '/images/kids-pajama-plaid.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Kids Pajama Set with Striped Pants', 'name_ar' => 'بيجاما أطفال شتوية ببنطلون مخطط', 'price' => 999, 'img' => '/images/kids-pajamas.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Elegant & Cozy Winter Style Kids Pajama Set', 'name_ar' => 'بيجاما أطفال شتوية أنيقة ومريحة', 'price' => 1060, 'img' => '/images/kids-pajama-velvet.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'kids-pajamas', 'name' => 'Girls Cozy Hot Cocoa Printed Winter Pajama Set | SML 1243-2243', 'name_ar' => 'SML 1243-2243 | بيجاما بناتي شتوية بطبعة هوت كاكاو', 'price' => 909, 'img' => '/images/kids-pajama-cocoa.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
+        ];
+
+        $usedSkus = ProductVariant::query()->pluck('sku')->flip()->all();
+
+        foreach ($items as $idx => $entry) {
+            $category = $categories->get($entry['cat']) ?? $categories->first();
+            if (! $category) {
+                continue;
+            }
+
+            $baseSlug = Str::slug($entry['name']) ?: "avero-item-{$idx}";
+            $slug = $baseSlug;
+            $n = 2;
+            while (Product::query()->where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$n}";
+                $n++;
+            }
+
+            $product = Product::query()->create([
+                'category_id' => $category->id,
+                'name' => $entry['name'],
+                'name_ar' => $entry['name_ar'],
+                'slug' => $slug,
+                'subtitle' => 'Avero Winter Collection — Coming Soon',
+                'subtitle_ar' => 'تشكيلة شتاء Avero — متوفرة قريباً',
+                'description' => "{$entry['name']} — crafted for warm indoor comfort during winter. Currently out of stock and restocking soon at Avero.",
+                'description_ar' => "{$entry['name_ar']} — خامة شتوية دافئة ومريحة. غير متوفر حالياً وسيتم توفيره قريباً في Avero.",
+                'fabric_care' => 'Machine wash cold on gentle cycle. Do not bleach.',
+                'fabric_care_ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+                'price' => $entry['price'],
+                'compare_at_price' => null,
+                'stock' => 0,
+                'images' => [$entry['img']],
+                'colors' => [
+                    ['name' => 'Default', 'hex' => '#C45D3E'],
+                ],
+                'sizes' => $entry['sizes'],
+                'is_featured' => $entry['featured'],
+                'is_bestseller' => $entry['bestseller'],
+                'is_active' => true,
+                'rating' => 4.8,
+                'reviews_count' => 0,
+            ]);
+
+            foreach ($entry['sizes'] as $size) {
+                $sizeCode = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $size) ?: 'OS', 0, 4));
+                $skuBase = sprintf('AV-ZM-%02d-%s', $product->id, $sizeCode);
+                $sku = $skuBase;
+                $suffix = 2;
+                while (isset($usedSkus[$sku])) {
+                    $sku = "{$skuBase}-{$suffix}";
+                    $suffix++;
+                }
+                $usedSkus[$sku] = true;
+
+                ProductVariant::query()->create([
+                    'product_id' => $product->id,
+                    'color' => 'Default',
+                    'color_hex' => '#C45D3E',
+                    'size' => $size,
+                    'sku' => $sku,
+                    'stock' => 0,
+                    'price_override' => null,
+                    'is_active' => true,
+                ]);
+            }
+        }
+
+        StorefrontCache::flush();
+    }
+}

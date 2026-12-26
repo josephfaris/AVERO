@@ -10,11 +10,12 @@ import {
 } from '../../lib/api';
 
 const EMPTY_CATEGORY = {
+  parent_id: '',
   name: '',
   name_ar: '',
   description: '',
   description_ar: '',
-  image: '/images/wearable-blanket.jpg',
+  image: '/images/women-warmers.jpg',
   sort_order: 0,
 };
 
@@ -60,31 +61,38 @@ export default function AdminCategoriesPage() {
   const openEdit = (cat) => {
     setEditing(cat);
     setForm({
+      parent_id: cat.parent_id ? String(cat.parent_id) : '',
       name: cat.name,
       name_ar: cat.name_ar || '',
       description: cat.description || '',
       description_ar: cat.description_ar || '',
-      image: cat.image || '/images/wearable-blanket.jpg',
+      image: cat.image || '/images/women-warmers.jpg',
       sort_order: cat.sort_order ?? 0,
     });
     setError('');
     setModalOpen(true);
   };
 
+  const mainCategories = categories.filter((c) => !c.parent_id);
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
+      const payload = {
+        ...form,
+        parent_id: form.parent_id ? Number(form.parent_id) : null,
+      };
       if (editing) {
         await apiRequest(`/api/admin/categories/${editing.id}`, {
           method: 'PUT',
-          body: form,
+          body: payload,
         });
       } else {
         await apiRequest('/api/admin/categories', {
           method: 'POST',
-          body: form,
+          body: payload,
         });
       }
       invalidateApiCache('/api/admin/categories');
@@ -144,13 +152,18 @@ export default function AdminCategoriesPage() {
             >
               <div className="flex items-center gap-4 p-4">
                 <img
-                  src={cat.image || '/images/wearable-blanket.jpg'}
+                  src={cat.image || '/images/women-warmers.jpg'}
                   alt={cat.name}
                   loading="lazy"
                   decoding="async"
-                  className="w-16 h-16 rounded-xl object-cover bg-cream border border-sand shrink-0"
+                  className="w-16 h-16 rounded-xl object-cover object-top bg-cream border border-sand shrink-0"
                 />
                 <div className="min-w-0 flex-1">
+                  {cat.parent && (
+                    <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sand/70 text-espresso mb-1">
+                      {loc(cat.parent, 'name')}
+                    </span>
+                  )}
                   <h3 className="font-serif text-lg font-bold text-espresso truncate">
                     {loc(cat, 'name')}
                   </h3>
@@ -159,6 +172,7 @@ export default function AdminCategoriesPage() {
                   </p>
                   <span className="inline-block text-[11px] font-semibold text-terracotta mt-1">
                     {cat.products_count ?? 0} products
+                    {cat.children_count ? ` • ${cat.children_count} sub` : ''}
                   </span>
                 </div>
               </div>
@@ -212,6 +226,26 @@ export default function AdminCategoriesPage() {
                   {error}
                 </div>
               )}
+
+              <div>
+                <label className="block text-xs font-semibold uppercase text-cocoa mb-1">
+                  {t('parentCategoryLbl')}
+                </label>
+                <select
+                  value={form.parent_id}
+                  onChange={(e) => setForm({ ...form, parent_id: e.target.value })}
+                  className="w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm"
+                >
+                  <option value="">{t('mainCategoryOpt')}</option>
+                  {mainCategories
+                    .filter((c) => !editing || c.id !== editing.id)
+                    .map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {loc(c, 'name')}
+                      </option>
+                    ))}
+                </select>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

@@ -35,4 +35,14 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
     ],
 
+    'evolution' => [
+        'enabled' => filter_var(env('EVOLUTION_API_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'url' => rtrim((string) env('EVOLUTION_API_URL', 'http://localhost:8080'), '/'),
+        'api_key' => (string) env('EVOLUTION_API_KEY', ''),
+        'instance' => (string) env('EVOLUTION_API_INSTANCE', 'avero'),
+        'delay_ms' => (int) env('EVOLUTION_MESSAGE_DELAY_MS', 1200),
+        'safe_gap_seconds' => (int) env('EVOLUTION_SAFE_GAP_SECONDS', 8),
+        'notify_admin' => filter_var(env('EVOLUTION_NOTIFY_ADMIN', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

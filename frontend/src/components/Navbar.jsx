@@ -1,6 +1,6 @@
-import { Globe, Heart, Menu, Search, ShoppingBag, Truck, User, X } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { ChevronDown, Globe, Heart, Menu, Search, ShoppingBag, Truck, User, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -16,7 +16,39 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [openDropdownId, setOpenDropdownId] = useState(null);
+  const navRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Close menus/dropdowns on navigation
+  useEffect(() => {
+    setOpenDropdownId(null);
+    setMobileMenuOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname, location.search]);
+
+  // Close dropdown on outside click or Escape key
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenDropdownId(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenDropdownId(null);
+        setSearchOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -62,29 +94,96 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-cocoa">
-            <Link to="/shop" className="hover:text-terracotta transition whitespace-nowrap">
+          <nav
+            ref={navRef}
+            onMouseLeave={() => setOpenDropdownId(null)}
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-cocoa"
+          >
+            <Link
+              to="/shop"
+              onMouseEnter={() => setOpenDropdownId(null)}
+              className="hover:text-terracotta transition whitespace-nowrap"
+            >
               {t('navShopAll')}
             </Link>
             {loading && categories.length === 0
-              ? [1, 2, 3, 4].map((n) => (
+              ? [1, 2, 3].map((n) => (
                   <span
                     key={n}
-                    className="h-4 w-24 rounded-full bg-sand/70 animate-pulse"
+                    className="h-4 w-20 rounded-full bg-sand/70 animate-pulse"
                     aria-hidden="true"
                   />
                 ))
-              : categories.slice(0, 4).map((cat) => (
-                  <Link
-                    key={cat.id}
-                    to={`/category/${cat.slug}`}
-                    className="hover:text-terracotta transition whitespace-nowrap"
-                  >
-                    {loc(cat, 'name')}
-                  </Link>
-                ))}
+              : categories.slice(0, 5).map((cat) => {
+                  const hasChildren = Array.isArray(cat.children) && cat.children.length > 0;
+                  if (!hasChildren) {
+                    return (
+                      <Link
+                        key={cat.id}
+                        to={`/category/${cat.slug}`}
+                        onMouseEnter={() => setOpenDropdownId(null)}
+                        className="hover:text-terracotta transition whitespace-nowrap"
+                      >
+                        {loc(cat, 'name')}
+                      </Link>
+                    );
+                  }
+                  const isOpen = openDropdownId === cat.id;
+                  return (
+                    <div
+                      key={cat.id}
+                      className="relative py-2"
+                      onMouseEnter={() => setOpenDropdownId(cat.id)}
+                      onMouseLeave={() => setOpenDropdownId((prev) => (prev === cat.id ? null : prev))}
+                    >
+                      <Link
+                        to={`/category/${cat.slug}`}
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenDropdownId(null)}
+                        className={`inline-flex items-center gap-1 transition whitespace-nowrap ${
+                          isOpen ? 'text-terracotta' : 'hover:text-terracotta'
+                        }`}
+                      >
+                        {loc(cat, 'name')}
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 opacity-70 transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </Link>
+                      {isOpen && (
+                        <div className="absolute start-0 top-full pt-1 z-50 min-w-[180px]">
+                          <div className="bg-white rounded-2xl border border-sand shadow-xl p-2 space-y-0.5">
+                            <Link
+                              to={`/category/${cat.slug}`}
+                              onClick={() => setOpenDropdownId(null)}
+                              className="block px-3.5 py-2 rounded-xl text-xs font-bold text-espresso hover:bg-cream hover:text-terracotta transition"
+                            >
+                              {t('allInCategory', { name: loc(cat, 'name') })}
+                            </Link>
+                            <div className="h-px bg-sand/70 my-1" />
+                            {cat.children.map((child) => (
+                              <Link
+                                key={child.id}
+                                to={`/category/${child.slug}`}
+                                onClick={() => setOpenDropdownId(null)}
+                                className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-cocoa hover:bg-cream hover:text-terracotta transition"
+                              >
+                                <span>{loc(child, 'name')}</span>
+                                <span className="text-[11px] text-cocoa/55">
+                                  {child.products_count ?? 0}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             <Link
               to="/track-order"
+              onMouseEnter={() => setOpenDropdownId(null)}
               className="inline-flex items-center gap-1.5 hover:text-terracotta transition whitespace-nowrap"
             >
               <Truck className="w-4 h-4" />
@@ -265,15 +364,35 @@ export default function Navbar() {
                 {t('navCategories')}
               </div>
               {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  to={`/category/${cat.slug}`}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-cocoa hover:bg-sand/60 hover:text-espresso"
-                >
-                  <span>{loc(cat, 'name')}</span>
-                  <span className="text-xs text-cocoa/60">{cat.products_count ?? ''}</span>
-                </Link>
+                <div key={cat.id} className="space-y-0.5">
+                  <Link
+                    to={`/category/${cat.slug}`}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-espresso hover:bg-sand/60"
+                  >
+                    <span>{loc(cat, 'name')}</span>
+                    <span className="text-xs font-medium text-cocoa/60">
+                      {cat.products_count ?? ''}
+                    </span>
+                  </Link>
+                  {Array.isArray(cat.children) && cat.children.length > 0 && (
+                    <div className="ps-4 space-y-0.5">
+                      {cat.children.map((child) => (
+                        <Link
+                          key={child.id}
+                          to={`/category/${child.slug}`}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium text-cocoa hover:bg-sand/50 hover:text-espresso"
+                        >
+                          <span>{loc(child, 'name')}</span>
+                          <span className="text-[11px] text-cocoa/55">
+                            {child.products_count ?? 0}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
               <div className="pt-3 border-t border-sand mt-3 space-y-1">
                 <Link

@@ -86,7 +86,7 @@ export default function HomePage() {
                       <p className="text-xs text-cocoa">{t('heroCardSub')}</p>
                     </div>
                     <Link
-                      to="/product/cloudhug-oversized-sherpa-hoodie"
+                      to="/category/women-warmers"
                       className="px-3.5 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold hover:bg-terracotta transition shrink-0"
                     >
                       {t('viewBtn')}
@@ -118,33 +118,53 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-6">
           {categories.map((cat) => (
-            <Link
+            <div
               key={cat.id}
-              to={`/category/${cat.slug}`}
-              className="group relative rounded-2xl overflow-hidden bg-white border border-sand shadow-xs hover:shadow-md transition"
+              className="group relative rounded-2xl overflow-hidden bg-white border border-sand shadow-xs hover:shadow-md transition flex flex-col"
             >
-              <div className="aspect-square bg-cream overflow-hidden">
+              <Link to={`/category/${cat.slug}`} className="aspect-[4/3] bg-cream overflow-hidden block">
                 <img
-                  src={cat.image || '/images/wearable-blanket.jpg'}
+                  src={cat.image || '/images/women-warmers.jpg'}
                   alt={loc(cat, 'name')}
-                  className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
+                  className="w-full h-full object-cover object-top transition duration-500 group-hover:scale-105"
                 />
-              </div>
-              <div className="p-4">
-                <h3 className="font-serif text-base sm:text-lg font-bold text-espresso group-hover:text-terracotta transition">
-                  {loc(cat, 'name')}
-                </h3>
-                <p className="text-xs text-cocoa mt-1 line-clamp-2 hidden sm:block">
-                  {loc(cat, 'description')}
-                </p>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-terracotta mt-2">
+              </Link>
+              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                  <Link
+                    to={`/category/${cat.slug}`}
+                    className="font-serif text-xl font-bold text-espresso group-hover:text-terracotta transition block"
+                  >
+                    {loc(cat, 'name')}
+                  </Link>
+                  <p className="text-xs text-cocoa mt-1 line-clamp-2">
+                    {loc(cat, 'description')}
+                  </p>
+                </div>
+                {Array.isArray(cat.children) && cat.children.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {cat.children.map((child) => (
+                      <Link
+                        key={child.id}
+                        to={`/category/${child.slug}`}
+                        className="px-2.5 py-1 rounded-full bg-cream border border-sand text-[11px] font-semibold text-espresso hover:bg-terracotta hover:text-white hover:border-terracotta transition"
+                      >
+                        {loc(child, 'name')}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link
+                  to={`/category/${cat.slug}`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-terracotta"
+                >
                   {t('explore')} {cat.products_count ? `(${cat.products_count})` : ''}
                   <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-                </span>
+                </Link>
               </div>
-            </Link>
+            </div>
           ))}
         </div>
       </section>

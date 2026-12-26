@@ -94,7 +94,21 @@ class StorefrontController extends Controller
 
         if ($request->filled('category')) {
             $categorySlug = $request->string('category')->toString();
-            $query->whereHas('category', fn ($q) => $q->where('slug', $categorySlug));
+            $matched = Category::query()
+                ->with('children:id,parent_id')
+                ->where('slug', $categorySlug)
+                ->first();
+
+            if ($matched) {
+                $ids = collect([$matched->id])
+                    ->merge($matched->children->pluck('id'))
+                    ->unique()
+                    ->values()
+                    ->all();
+                $query->whereIn('category_id', $ids);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         if ($request->filled('search')) {
@@ -133,7 +147,8 @@ class StorefrontController extends Controller
     {
         $product = Product::query()
             ->with([
-                'category:id,name,name_ar,slug',
+                'category:id,parent_id,name,name_ar,slug',
+                'category.parent:id,name,name_ar,slug',
                 'variants' => fn ($q) => $q->where('is_active', true)->orderBy('id'),
             ])
             ->where('slug', $slug)
@@ -186,10 +201,26 @@ class StorefrontController extends Controller
 
     private function queryCategories()
     {
-        return Category::query()
+        $categories = Category::query()
+            ->whereNull('parent_id')
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+            ->with([
+                'children' => fn ($query) => $query
+                    ->withCount(['products' => fn ($pq) => $pq->where('is_active', true)])
+                    ->orderBy('sort_order')
+                    ->orderBy('name'),
+            ])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
+
+        return $categories->map(function (Category $cat) {
+            $directCount = (int) ($cat->products_count ?? 0);
+            $childrenCount = (int) $cat->children->sum('products_count');
+            $cat->setAttribute('direct_products_count', $directCount);
+            $cat->setAttribute('products_count', $directCount + $childrenCount);
+
+            return $cat;
+        })->values();
     }
 }

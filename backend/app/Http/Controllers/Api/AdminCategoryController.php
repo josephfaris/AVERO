@@ -14,7 +14,9 @@ class AdminCategoryController extends Controller
     public function index(): JsonResponse
     {
         $categories = Category::query()
-            ->withCount('products')
+            ->with('parent:id,name,name_ar,slug')
+            ->withCount(['products', 'children'])
+            ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -25,6 +27,7 @@ class AdminCategoryController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'name_ar' => ['nullable', 'string', 'max:120'],
             'slug' => ['nullable', 'string', 'max:120'],
@@ -33,30 +36,42 @@ class AdminCategoryController extends Controller
             'image' => ['nullable', 'string', 'max:255'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $parentId = ! empty($validated['parent_id']) ? (int) $validated['parent_id'] : null;
+        if ($parentId) {
+            $parent = Category::query()->find($parentId);
+            if ($parent && $parent->parent_id !== null) {
+                return response()->json([
+                    'message' => 'Subcategories can only be nested one level under a main category.',
+                ], 422);
+            }
+        }
 
         $baseSlug = Str::slug($validated['slug'] ?? $validated['name']);
         $slug = $this->uniqueSlug($baseSlug ?: 'category');
 
         $category = Category::query()->create([
+            'parent_id' => $parentId,
             'name' => trim($validated['name']),
             'name_ar' => ! empty($validated['name_ar']) ? trim($validated['name_ar']) : null,
             'slug' => $slug,
             'description' => $validated['description'] ?? null,
             'description_ar' => ! empty($validated['description_ar']) ? trim($validated['description_ar']) : null,
-            'image' => $validated['image'] ?? '/images/wearable-blanket.jpg',
+            'image' => $validated['image'] ?? '/images/women-warmers.jpg',
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
         ]);
 
         StorefrontCache::flush();
 
-        return response()->json($category->loadCount('products'), 201);
+        return response()->json($category->load('parent:id,name,name_ar,slug')->loadCount(['products', 'children']), 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $category = Category::query()->findOrFail($id);
+        $category = Category::query()->withCount('children')->findOrFail($id);
 
         $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'name_ar' => ['nullable', 'string', 'max:120'],
             'slug' => ['nullable', 'string', 'max:120'],
@@ -66,10 +81,31 @@ class AdminCategoryController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
+        $parentId = ! empty($validated['parent_id']) ? (int) $validated['parent_id'] : null;
+        if ($parentId === $category->id) {
+            return response()->json([
+                'message' => 'A category cannot be its own parent.',
+            ], 422);
+        }
+        if ($parentId) {
+            if ($category->children_count > 0) {
+                return response()->json([
+                    'message' => 'Cannot move a main category that already has subcategories.',
+                ], 422);
+            }
+            $parent = Category::query()->find($parentId);
+            if ($parent && $parent->parent_id !== null) {
+                return response()->json([
+                    'message' => 'Subcategories can only be nested one level under a main category.',
+                ], 422);
+            }
+        }
+
         $baseSlug = Str::slug($validated['slug'] ?? $validated['name']);
         $slug = $this->uniqueSlug($baseSlug ?: 'category', $category->id);
 
         $category->update([
+            'parent_id' => $parentId,
             'name' => trim($validated['name']),
             'name_ar' => ! empty($validated['name_ar']) ? trim($validated['name_ar']) : null,
             'slug' => $slug,
@@ -81,12 +117,18 @@ class AdminCategoryController extends Controller
 
         StorefrontCache::flush();
 
-        return response()->json($category->loadCount('products'));
+        return response()->json($category->load('parent:id,name,name_ar,slug')->loadCount(['products', 'children']));
     }
 
     public function destroy(int $id): JsonResponse
     {
-        $category = Category::query()->withCount('products')->findOrFail($id);
+        $category = Category::query()->withCount(['products', 'children'])->findOrFail($id);
+
+        if ($category->children_count > 0) {
+            return response()->json([
+                'message' => 'Remove or move subcategories before deleting this main category.',
+            ], 422);
+        }
 
         if ($category->products_count > 0) {
             return response()->json([

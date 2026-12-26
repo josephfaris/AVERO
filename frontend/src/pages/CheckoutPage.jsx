@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, Copy, MapPin, ShieldCheck, ShoppingBag, Tag, Truck, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy, MapPin, MessageCircle, ShieldCheck, ShoppingBag, Tag, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
@@ -6,6 +6,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { EGYPT_GOVERNORATES, apiRequest } from '../lib/api';
+import { buildCustomerOrderInquiryMessage, buildWhatsAppUrl } from '../lib/whatsapp';
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
@@ -269,7 +270,24 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center">
+            {buildWhatsAppUrl(
+              config.whatsapp_number,
+              buildCustomerOrderInquiryMessage(createdOrder, lang)
+            ) && (
+              <a
+                href={buildWhatsAppUrl(
+                  config.whatsapp_number,
+                  buildCustomerOrderInquiryMessage(createdOrder, lang)
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                {t('confirmViaWhatsapp')}
+              </a>
+            )}
             <Link
               to={`/track-order?order=${encodeURIComponent(createdOrder.order_number)}&phone=${encodeURIComponent(createdOrder.customer_phone)}`}
               className="px-6 py-3.5 rounded-xl bg-espresso text-cream font-semibold text-sm hover:bg-terracotta transition"
