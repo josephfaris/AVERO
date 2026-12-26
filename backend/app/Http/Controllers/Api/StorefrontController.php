@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\Review;
 use App\Models\Setting;
@@ -195,6 +196,11 @@ class StorefrontController extends Controller
             'shipping_fee' => (float) ($settings['shipping_fee'] ?? 85),
             'whatsapp_number' => $settings['whatsapp_number'] ?? '',
             'currency' => $settings['currency'] ?? 'EGP',
+            'promo_coupons' => Coupon::query()
+                ->usable()
+                ->orderByDesc('id')
+                ->limit(3)
+                ->get(['code', 'type', 'value', 'min_order_amount']),
             'google_client_id' => config('services.google.client_id') ?: null,
         ];
     }

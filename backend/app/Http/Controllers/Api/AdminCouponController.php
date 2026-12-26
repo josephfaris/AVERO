@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
+use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class AdminCouponController extends Controller
@@ -24,6 +26,7 @@ class AdminCouponController extends Controller
     {
         $data = $this->validateCoupon($request);
         $coupon = Coupon::query()->create($data);
+        StorefrontCache::flush();
 
         return response()->json($coupon, 201);
     }
@@ -33,6 +36,7 @@ class AdminCouponController extends Controller
         $coupon = Coupon::query()->findOrFail($id);
         $data = $this->validateCoupon($request, $coupon->id);
         $coupon->update($data);
+        StorefrontCache::flush();
 
         return response()->json($coupon->fresh());
     }
@@ -41,6 +45,7 @@ class AdminCouponController extends Controller
     {
         $coupon = Coupon::query()->findOrFail($id);
         $coupon->delete();
+        StorefrontCache::flush();
 
         return response()->json([
             'message' => 'Coupon deleted.',
@@ -87,8 +92,20 @@ class AdminCouponController extends Controller
                 ? (int) $validated['usage_limit']
                 : null,
             'starts_at' => $validated['starts_at'] ?? null,
-            'expires_at' => $validated['expires_at'] ?? null,
+            'expires_at' => $this->endOfDayIfDateOnly($validated['expires_at'] ?? null),
             'is_active' => $request->boolean('is_active', true),
         ];
+    }
+
+    /**
+     * The admin form sends a plain date; the coupon stays valid until that day ends in Egypt.
+     */
+    private function endOfDayIfDateOnly(?string $value): Carbon|string|null
+    {
+        if ($value === null || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return $value;
+        }
+
+        return Carbon::parse($value, 'Africa/Cairo')->endOfDay()->utc();
     }
 }

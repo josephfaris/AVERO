@@ -12,7 +12,7 @@ export default function Navbar() {
   const { cartCount, openCart } = useCart();
   const { wishlistCount } = useWishlist();
   const { customer } = useCustomerAuth();
-  const { lang, toggleLang, t, loc } = useLanguage();
+  const { lang, toggleLang, t, loc, formatPrice } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,11 +63,22 @@ export default function Navbar() {
       ? config.announcement_text_ar || config.announcement_text
       : config.announcement_text;
 
+  // Active coupons are announced automatically after the fixed text
+  const couponTexts = (config.promo_coupons || []).map((c) => {
+    const discount = c.type === 'percentage' ? `${Number(c.value)}%` : formatPrice(c.value);
+    const min = Number(c.min_order_amount) > 0 ? formatPrice(c.min_order_amount) : '';
+    if (lang === 'ar') {
+      return `استخدم كود \u2068${c.code}\u2069 لخصم ${discount}${min ? ` للطلبات من ${min}` : ''}`;
+    }
+    return `Use ${c.code} for ${discount} off${min ? ` orders from ${min}` : ''}`;
+  });
+  const barText = [announcement, ...couponTexts].filter(Boolean).join(' • ');
+
   return (
     <header className="sticky top-0 z-40">
       {/* Announcement Bar */}
       <div className="bg-espresso text-cream text-[11px] sm:text-xs py-2 px-4 text-center font-medium tracking-wide">
-        {announcement}
+        {barText}
       </div>
 
       {/* Main Header */}
