@@ -106,6 +106,6 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Avero Store'),
     ],
 
-    'admin_address' => env('ADMIN_ORDER_EMAIL', 'admin@avero.com'),
+    'admin_address' => env('ADMIN_ORDER_EMAIL') ?: null,
 
 ];

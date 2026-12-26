@@ -9,7 +9,7 @@ export default function AdminLoginPage() {
   const { t, toggleLang } = useLanguage();
   const navigate = useNavigate();
   // Demo credentials are only pre-filled while running `npm run dev`, never in a production build.
-  const [email, setEmail] = useState(import.meta.env.DEV ? 'admin@avero.com' : '');
+  const [email, setEmail] = useState(import.meta.env.DEV ? 'admin@avero-eg.com' : '');
   const [password, setPassword] = useState(import.meta.env.DEV ? 'password123' : '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -98,7 +98,7 @@ export default function AdminLoginPage() {
           <div className="mt-6 p-3.5 rounded-xl bg-cream border border-sand text-xs text-cocoa">
             <strong className="text-espresso">{t('demoAdminCreds')}</strong>
             <div className="mt-1 font-mono" dir="ltr">
-              admin@avero.com / password123
+              admin@avero-eg.com / password123
             </div>
           </div>
         )}

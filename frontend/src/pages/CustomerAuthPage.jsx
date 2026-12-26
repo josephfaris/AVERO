@@ -228,7 +228,7 @@ export default function CustomerAuthPage({ initialMode = 'login' }) {
 
         {import.meta.env.DEV && mode === 'login' && (
           <div className="mt-5 pt-4 border-t border-sand text-center text-[11px] text-cocoa">
-            {t('demoCustomer')}: <span className="font-mono">customer@avero.com</span> /{' '}
+            {t('demoCustomer')}: <span className="font-mono">customer@avero-eg.com</span> /{' '}
             <span className="font-mono">password123</span>
           </div>
         )}

@@ -26,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * The sample accounts use avero.com and avero.store, which belong to someone else. Real mail must never
+     * Older installs used sample addresses on avero.com and avero.store, which belong to someone else. Real mail must never
      * go there: it would hand them order details, or a password reset link for the sample admin account.
      */
     private function allowsRecipients(MessageSending $event): bool

@@ -49,8 +49,8 @@ Open your browser at **http://localhost:5173**.
 When `APP_ENV=local`, `php artisan db:seed` creates two demo accounts with the password `password123`
 (the login pages only show these hints while running `npm run dev`):
 
-- **Admin Panel:** http://localhost:5173/admin — `admin@avero.com`
-- **Sample Customer Account:** http://localhost:5173/login — `customer@avero.com`
+- **Admin Panel:** http://localhost:5173/admin — `admin@avero-eg.com`
+- **Sample Customer Account:** http://localhost:5173/login — `customer@avero-eg.com`
 
 On any other environment, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD` in `backend/.env`
 before seeding. If a password is left empty, the seeder generates a random one and prints it once in the terminal.
@@ -122,7 +122,7 @@ MAIL_REPLY_TO_ADDRESS="mailbox-that-gets-customer-replies@gmail.com"
 ```
 Verify `avero-eg.com` in Resend first. Its records sit on `send` and `resend._domainkey`, so the domain's own SPF and DMARC records stay as they are. Port 465 is always encrypted, and Oracle Cloud blocks only port 25.
 
-New order alerts go to the address in **Admin → Settings**. Mail to the sample `@avero.com` and `@avero.store` addresses is never sent, because those domains belong to someone else, so set a real address there.
+New order alerts go to the address in **Admin → Settings**. `avero-eg.com` can send mail but has no mailbox to receive it, so use a real inbox there (and for the admin account, or its password reset email bounces).
 
 ### Option A: Gmail SMTP (with App Password)
 ```env
@@ -145,7 +145,7 @@ MAIL_USERNAME="your-mailtrap-username"
 MAIL_PASSWORD="your-mailtrap-password"
 MAIL_FROM_ADDRESS="orders@avero-eg.com"
 MAIL_FROM_NAME="Avero Store"
-ADMIN_ORDER_EMAIL="admin@avero.com"
+ADMIN_ORDER_EMAIL="admin@avero-eg.com"
 ```
 
 After editing `backend/.env`, restart `php artisan serve` and `php artisan queue:work` (or run `php artisan config:clear`).

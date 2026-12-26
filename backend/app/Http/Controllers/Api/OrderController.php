@@ -228,7 +228,7 @@ class OrderController extends Controller
         StorefrontCache::flush();
 
         $emailQueued = false;
-        $adminEmail = Setting::getValue('admin_order_email', config('mail.admin_address', 'admin@avero.com'));
+        $adminEmail = Setting::getValue('admin_order_email', config('mail.admin_address'));
 
         if (! empty($adminEmail)) {
             try {
