@@ -26,9 +26,16 @@ class OrderController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
+        $request->merge(['customer_phone' => $this->latinDigits($request->input('customer_phone'))]);
+
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
-            'customer_phone' => ['required', 'string', 'max:30'],
+            'customer_phone' => ['required', 'string', 'max:30', function ($attribute, $value, $fail) {
+                $digits = strlen((string) preg_replace('/\D+/', '', (string) $value));
+                if ($digits < 10 || $digits > 15) {
+                    $fail('Please enter a valid mobile number, for example 01012345678. / اكتب رقم موبايل صحيح.');
+                }
+            }],
             'customer_email' => ['nullable', 'email', 'max:150'],
             'governorate' => ['required', 'string', 'max:80'],
             'address' => ['required', 'string', 'max:500'],
@@ -278,14 +285,14 @@ class OrderController extends Controller
             'phone' => ['required', 'string', 'max:30'],
         ]);
 
-        $normalizedPhone = preg_replace('/\D+/', '', $validated['phone']);
+        $normalizedPhone = preg_replace('/\D+/', '', (string) $this->latinDigits($validated['phone']));
 
         $order = Order::query()
             ->with('items')
             ->where('order_number', strtoupper(trim($validated['order_number'])))
             ->first();
 
-        if (! $order || preg_replace('/\D+/', '', $order->customer_phone) !== $normalizedPhone) {
+        if (! $order || $normalizedPhone === '' || preg_replace('/\D+/', '', $order->customer_phone) !== $normalizedPhone) {
             return response()->json([
                 'message' => 'No matching order found. Please check your order number and phone number.',
             ], 404);
@@ -305,6 +312,19 @@ class OrderController extends Controller
             'created_at' => $order->created_at,
             'items' => $order->items,
         ]);
+    }
+
+    /**
+     * Phones are often typed with Arabic digits (٠١٠...); store them as 010...
+     */
+    private function latinDigits(mixed $value): mixed
+    {
+        return is_string($value)
+            ? strtr($value, array_combine(
+                ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩', '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'],
+                ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+            ))
+            : $value;
     }
 
     private function generateUniqueOrderNumber(): string
