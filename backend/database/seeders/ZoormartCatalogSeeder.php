@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\RestockAlert;
 use App\Support\StorefrontCache;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -13,12 +14,14 @@ use RuntimeException;
 
 class ZoormartCatalogSeeder extends Seeder
 {
+    private const PLACEHOLDER_SUBTITLE = 'Avero Winter Collection — Coming Soon';
+
     /**
      * Imports all 44 product names & prices from zoormart.com mapped into Avero's
      * Men / Women / Kids -> Warmers / Thermal / Pajamas hierarchy, with Arabic titles.
      * Uses freshly generated Avero model placeholder images (never hotlinking zoormart photos).
      * All products & variants start Out of Stock (stock = 0).
-     * Safe to re-run: never creates duplicates.
+     * Safe to re-run: never creates duplicates or overwrites admin edits and stock.
      */
     public function run(): void
     {
@@ -99,7 +102,12 @@ class ZoormartCatalogSeeder extends Seeder
             JSON_THROW_ON_ERROR
         );
 
-        DB::transaction(function () use ($items, $categories, $details, $washing) {
+        // Once imported, a missing product was renamed or deleted by the admin, so it is not created again
+        $slugs = array_map(fn (array $entry) => Str::slug($entry['name']), $items);
+        $alreadyImported = Product::query()->whereIn('slug', $slugs)->exists();
+
+        $kept = DB::transaction(function () use ($items, $categories, $details, $washing, $alreadyImported) {
+            $kept = [];
             foreach ($items as $entry) {
                 $category = $categories->get($entry['cat']) ?? $categories->first();
                 if (! $category) {
@@ -110,7 +118,11 @@ class ZoormartCatalogSeeder extends Seeder
                 $info = $details[$slug] ?? throw new RuntimeException("Missing details for product '{$slug}'.");
 
                 $product = Product::query()->where('slug', $slug)->first();
-                if ($product && ! $this->isUntouchedPlaceholder($product)) {
+                if ($product ? ! $this->isUntouchedPlaceholder($product, $entry, $category->id) : $alreadyImported) {
+                    if (! $product || $product->subtitle === self::PLACEHOLDER_SUBTITLE) {
+                        $kept[] = $entry['name'];
+                    }
+
                     continue;
                 }
 
@@ -162,26 +174,61 @@ class ZoormartCatalogSeeder extends Seeder
 
                 $product->syncStockFromVariants();
             }
+
+            return $kept;
         });
+
+        if ($kept !== []) {
+            $this->command?->warn('Left as they are, because they were edited, stocked, ordered, renamed or deleted:');
+            foreach ($kept as $name) {
+                $this->command?->line("  - {$name}");
+            }
+        }
 
         StorefrontCache::flush();
     }
 
     /**
-     * True only for products still exactly as the first import left them: "Default" color,
-     * auto-generated SKUs, no stock and no orders. Anything edited or sold is never overwritten.
+     * True only for products still exactly as the first import left them. Anything the admin
+     * edited or stocked, or a customer ordered or asked about, is never overwritten.
      */
-    private function isUntouchedPlaceholder(Product $product): bool
+    private function isUntouchedPlaceholder(Product $product, array $entry, int $categoryId): bool
     {
-        return $product->subtitle === 'Avero Winter Collection — Coming Soon'
-            && $product->variants()->exists()
-            && ! $product->variants()
-                ->where(fn ($q) => $q
-                    ->where('color', '!=', 'Default')
-                    ->orWhere('stock', '>', 0)
-                    ->orWhereNotNull('price_override')
-                    ->orWhere('sku', 'not like', 'AV-ZM-%'))
-                ->exists()
-            && ! $product->orderItems()->exists();
+        $original = [
+            'category_id' => $categoryId,
+            'name' => $entry['name'],
+            'name_ar' => $entry['name_ar'],
+            'subtitle' => self::PLACEHOLDER_SUBTITLE,
+            'subtitle_ar' => 'تشكيلة شتاء Avero — متوفرة قريباً',
+            'description' => "{$entry['name']} — crafted for warm indoor comfort during winter. Currently out of stock and restocking soon at Avero.",
+            'description_ar' => "{$entry['name_ar']} — خامة شتوية دافئة ومريحة. غير متوفر حالياً وسيتم توفيره قريباً في Avero.",
+            'fabric_care' => 'Machine wash cold on gentle cycle. Do not bleach.',
+            'fabric_care_ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+            'price' => (float) $entry['price'],
+            'compare_at_price' => null,
+            'stock' => 0,
+            'images' => [$entry['img']],
+            'sizes' => $entry['sizes'],
+            'is_featured' => $entry['featured'],
+            'is_bestseller' => $entry['bestseller'],
+            'is_active' => true,
+        ];
+        foreach ($original as $field => $value) {
+            if ($product->{$field} !== $value) {
+                return false;
+            }
+        }
+
+        $variants = $product->variants()->orderBy('id')->get();
+
+        return $variants->pluck('size')->all() === $entry['sizes']
+            && $variants->every(fn (ProductVariant $variant) => $variant->color === 'Default'
+                && $variant->color_hex === '#C45D3E'
+                && $variant->stock === 0
+                && $variant->price_override === null
+                && $variant->is_active
+                && str_starts_with($variant->sku, 'AV-ZM-'))
+            && ! $product->orderItems()->exists()
+            && ! RestockAlert::query()->where('product_id', $product->id)->exists();
     }
 }

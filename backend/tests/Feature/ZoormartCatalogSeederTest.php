@@ -30,25 +30,57 @@ class ZoormartCatalogSeederTest extends TestCase
         $this->assertSame($variantCount, ProductVariant::query()->count());
     }
 
-    public function test_rerun_refreshes_untouched_placeholders_but_keeps_edited_products(): void
+    /**
+     * Put a product back to how the first import stored it.
+     */
+    private function asFirstImported(Product $product, float $price, array $sizes): Product
     {
-        $this->seed(DatabaseSeeder::class);
-        [$untouched, $stocked] = Product::query()->whereDoesntHave('orderItems')->orderBy('id')->take(2)->get()->all();
-
-        foreach ([[$untouched, 0], [$stocked, 7]] as [$product, $stock]) {
-            $product->variants()->delete();
-            $product->update(['subtitle' => 'Avero Winter Collection — Coming Soon']);
+        $product->variants()->delete();
+        $product->update([
+            'subtitle' => 'Avero Winter Collection — Coming Soon',
+            'subtitle_ar' => 'تشكيلة شتاء Avero — متوفرة قريباً',
+            'description' => "{$product->name} — crafted for warm indoor comfort during winter. Currently out of stock and restocking soon at Avero.",
+            'description_ar' => "{$product->name_ar} — خامة شتوية دافئة ومريحة. غير متوفر حالياً وسيتم توفيره قريباً في Avero.",
+            'fabric_care' => 'Machine wash cold on gentle cycle. Do not bleach.',
+            'fabric_care_ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+            'price' => $price,
+            'sizes' => $sizes,
+        ]);
+        foreach ($sizes as $size) {
             $product->variants()->create([
-                'color' => 'Default', 'color_hex' => '#C45D3E', 'size' => 'M',
-                'sku' => "AV-ZM-{$product->id}-M", 'stock' => $stock, 'is_active' => true,
+                'color' => 'Default', 'color_hex' => '#C45D3E', 'size' => $size,
+                'sku' => "AV-ZM-{$product->id}-{$size}", 'stock' => 0, 'is_active' => true,
             ]);
         }
 
+        return $product;
+    }
+
+    public function test_rerun_refreshes_untouched_products_and_never_overwrites_admin_changes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $find = fn (string $code) => Product::query()->where('name', 'like', "{$code}%")->firstOrFail();
+        $sizes = ['S', 'M', 'L', 'XL'];
+
+        $untouched = $this->asFirstImported($find('PI-1855'), 1689, $sizes);
+        $stocked = $this->asFirstImported($find('PR-6610'), 2297, $sizes);
+        $repriced = $this->asFirstImported($find('PR-6640'), 1869, $sizes);
+        $renamed = $this->asFirstImported($find('SM-6256'), 1949, $sizes);
+        $deleted = $find('PI-1400');
+
+        $stocked->variants()->where('size', 'M')->update(['stock' => 7]);
+        $stocked->syncStockFromVariants();
+        $repriced->update(['price' => 1500]);
+        $renamed->update(['name' => 'Red Pajama', 'slug' => 'red-pajama']);
+        $deleted->delete();
+
         $this->seed(ZoormartCatalogSeeder::class);
 
-        $this->assertNotSame('Avero Winter Collection — Coming Soon', $untouched->fresh()->subtitle);
-        $this->assertFalse($untouched->variants()->where('color', 'Default')->exists());
-        $this->assertSame(7, (int) $stocked->variants()->sum('stock'));
-        $this->assertSame('Avero Winter Collection — Coming Soon', $stocked->fresh()->subtitle);
+        $this->assertSame(['M', 'L', 'XL', '2XL'], $untouched->fresh()->sizes);
+        $this->assertSame(7, $stocked->fresh()->stock);
+        $this->assertSame($sizes, $stocked->fresh()->sizes);
+        $this->assertSame(1500.0, $repriced->fresh()->price);
+        $this->assertSame('Red Pajama', $renamed->fresh()->name);
+        $this->assertSame(48, Product::query()->count());
     }
 }
