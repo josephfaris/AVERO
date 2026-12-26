@@ -47,8 +47,30 @@ function formatColorsText(colors) {
   return colors.map((c) => `${c.name}:${c.hex || '#C45D3E'}`).join(', ');
 }
 
+// A product with sizes/colors is sold from its variants, so its total is always their sum.
+function sumVariantStock(list) {
+  return list
+    .filter((v) => v.is_active !== false)
+    .reduce((sum, v) => sum + Math.max(0, Number(v.stock) || 0), 0);
+}
+
+// Split a total over the active variants as evenly as possible (10 over 4 => 3, 3, 2, 2).
+function spreadStock(list, total) {
+  const count = list.filter((v) => v.is_active !== false).length;
+  if (count === 0) return list;
+  const units = Math.max(0, Math.floor(Number(total) || 0));
+  const each = Math.floor(units / count);
+  let extra = units % count;
+  return list.map((v) => {
+    if (v.is_active === false) return v;
+    const stock = each + (extra > 0 ? 1 : 0);
+    extra -= 1;
+    return { ...v, stock };
+  });
+}
+
 export default function AdminProductsPage() {
-  const { t, loc, formatPrice } = useLanguage();
+  const { lang, t, loc, formatPrice } = useLanguage();
   const [products, setProducts] = useState(() => peekApiCache('/api/admin/products') || []);
   const [categories, setCategories] = useState(() => peekApiCache('/api/admin/categories') || []);
   const [search, setSearch] = useState('');
@@ -100,6 +122,7 @@ export default function AdminProductsPage() {
       invalidateApiCache('/api/admin/products');
       invalidateApiCache('/api/admin/dashboard');
       invalidateApiCache('/api/home');
+      invalidateApiCache('/api/products');
       await loadProducts(true);
     } catch (err) {
       alert(err.message || 'Bulk stock update failed.');
@@ -276,6 +299,18 @@ export default function AdminProductsPage() {
       }
     }
     setVariants(next);
+    setForm((prev) => ({ ...prev, stock: sumVariantStock(next) }));
+  };
+
+  const handleTotalStockChange = (value) => {
+    setForm((prev) => ({ ...prev, stock: value }));
+    if (value !== '') setVariants((prev) => spreadStock(prev, value));
+  };
+
+  const handleVariantStockChange = (idx, value) => {
+    const next = variants.map((row, i) => (i === idx ? { ...row, stock: value } : row));
+    setVariants(next);
+    setForm((prev) => ({ ...prev, stock: sumVariantStock(next) }));
   };
 
   const handleSave = async (e) => {
@@ -344,6 +379,7 @@ export default function AdminProductsPage() {
       invalidateApiCache('/api/admin/products');
       invalidateApiCache('/api/admin/dashboard');
       invalidateApiCache('/api/home');
+      invalidateApiCache('/api/products');
       setModalOpen(false);
       await loadProducts(true);
     } catch (err) {
@@ -363,6 +399,7 @@ export default function AdminProductsPage() {
       setApiCache(productsUrl, nextList);
       invalidateApiCache('/api/admin/dashboard');
       invalidateApiCache('/api/home');
+      invalidateApiCache('/api/products');
     } catch (err) {
       alert(err.message || 'Delete failed.');
     }
@@ -762,9 +799,16 @@ export default function AdminProductsPage() {
                     required
                     min="0"
                     value={form.stock}
-                    onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                    onChange={(e) => handleTotalStockChange(e.target.value)}
                     className="w-full rounded-xl border border-sand bg-cream px-3.5 py-2.5 text-sm"
                   />
+                  {variants.length > 1 && (
+                    <p className="text-[11px] text-cocoa/80 mt-1">
+                      {lang === 'ar'
+                        ? `بيتوزع بالتساوي على ${variants.length} مقاسات/ألوان. لتحديد كمية كل مقاس، عدّل الجدول تحت.`
+                        : `Split evenly over ${variants.length} sizes/colors. Set each one in the table below.`}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -935,13 +979,7 @@ export default function AdminProductsPage() {
                                 type="number"
                                 min="0"
                                 value={v.stock}
-                                onChange={(e) =>
-                                  setVariants((prev) =>
-                                    prev.map((row, i) =>
-                                      i === idx ? { ...row, stock: e.target.value } : row
-                                    )
-                                  )
-                                }
+                                onChange={(e) => handleVariantStockChange(idx, e.target.value)}
                                 className="w-full rounded-lg border border-sand bg-cream px-2 py-1 text-xs"
                               />
                             </td>
