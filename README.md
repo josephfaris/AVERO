@@ -120,7 +120,7 @@ MAIL_FROM_ADDRESS="orders@avero-eg.com"
 MAIL_FROM_NAME="Avero"
 MAIL_REPLY_TO_ADDRESS="mailbox-that-gets-customer-replies@gmail.com"
 ```
-Verify `avero-eg.com` in Resend first. Its records sit on `send` and `resend._domainkey`, so the domain's own SPF and DMARC records stay as they are. Port 465 is always encrypted, and Oracle Cloud blocks only port 25.
+Verify `avero-eg.com` in Resend first. Its records sit on `send`, `rsend` and `resend._domainkey`, so the domain's own SPF and DMARC records stay as they are. Port 465 is always encrypted, and Oracle Cloud blocks only port 25.
 
 New order alerts go to the address in **Admin → Settings**. `avero-eg.com` can send mail but has no mailbox to receive it, so use a real inbox there (and for the admin account, or its password reset email bounces).
 

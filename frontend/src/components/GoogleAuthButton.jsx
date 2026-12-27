@@ -4,26 +4,28 @@ import { useStore } from '../context/StoreContext';
 
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
-function loadGoogleScript() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.id) {
-      resolve(window.google);
-      return;
-    }
-    const existing = document.querySelector(`script[src="${GIS_SCRIPT_SRC}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.google));
-      existing.addEventListener('error', reject);
-      return;
-    }
+let loadedLang = null;
+let loading = null;
+
+// Google draws a first version of the button in the language its script was loaded in, and only then applies
+// the button's own locale. Without "hl" Google guesses that language, so the text visibly changes.
+function loadGoogleScript(lang) {
+  if (loadedLang === lang) return loading;
+
+  loadedLang = lang;
+  loading = new Promise((resolve, reject) => {
+    document.querySelector(`script[src^="${GIS_SCRIPT_SRC}"]`)?.remove();
     const script = document.createElement('script');
-    script.src = GIS_SCRIPT_SRC;
+    script.src = `${GIS_SCRIPT_SRC}?hl=${lang}`;
     script.async = true;
-    script.defer = true;
     script.onload = () => resolve(window.google);
-    script.onerror = reject;
+    script.onerror = (error) => {
+      if (loadedLang === lang) loadedLang = null;
+      reject(error);
+    };
     document.head.appendChild(script);
   });
+  return loading;
 }
 
 export default function GoogleAuthButton({ mode = 'login', onCredential, disabled = false }) {
@@ -47,7 +49,7 @@ export default function GoogleAuthButton({ mode = 'login', onCredential, disable
 
     let cancelled = false;
 
-    loadGoogleScript()
+    loadGoogleScript(lang)
       .then((google) => {
         if (cancelled || !google?.accounts?.id || !containerRef.current) return;
         containerRef.current.innerHTML = '';

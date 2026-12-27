@@ -148,6 +148,7 @@ class EcommerceFeaturesTest extends TestCase
     public function test_coupon_validation_checkout_discount_variant_stock_and_queued_emails(): void
     {
         Mail::fake();
+        config(['mail.admin_address' => 'orders@test.local']);
         $fixture = $this->createCatalogFixture();
         $product = $fixture['product'];
         $variantInStock = $fixture['variantInStock'];
