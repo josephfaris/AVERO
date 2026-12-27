@@ -8,7 +8,6 @@ import { apiRequest, cachedApiRequest, peekApiCache, setApiCache } from '../../l
 const DEFAULT_SETTINGS = {
   store_name: 'Avero',
   admin_order_email: '',
-  free_shipping_threshold: 2000,
   shipping_fee: 60,
   announcement_text: '',
   announcement_text_ar: '',
@@ -230,22 +229,6 @@ export default function AdminSettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
-              Free Shipping Threshold (EGP) *
-            </label>
-            <input
-              type="number"
-              required
-              min="0"
-              value={form.free_shipping_threshold}
-              onChange={(e) =>
-                setForm({ ...form, free_shipping_threshold: Number(e.target.value) })
-              }
-              className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
-            />
-          </div>
-
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
               Default Fallback Shipping Fee (EGP) *

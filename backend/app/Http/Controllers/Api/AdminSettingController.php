@@ -15,10 +15,9 @@ class AdminSettingController extends Controller
         return response()->json([
             'store_name' => Setting::getValue('store_name', 'Avero'),
             'admin_order_email' => (string) Setting::getValue('admin_order_email', config('mail.admin_address')),
-            'free_shipping_threshold' => (float) Setting::getValue('free_shipping_threshold', 2000),
             'shipping_fee' => (float) Setting::getValue('shipping_fee', 85),
-            'announcement_text' => Setting::getValue('announcement_text', 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available'),
-            'announcement_text_ar' => Setting::getValue('announcement_text_ar', 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام'),
+            'announcement_text' => Setting::getValue('announcement_text', 'Delivery to all Egyptian governorates • Cash on Delivery Available'),
+            'announcement_text_ar' => Setting::getValue('announcement_text_ar', 'توصيل لجميع محافظات مصر • متاح الدفع عند الاستلام'),
             'whatsapp_number' => Setting::getValue('whatsapp_number', ''),
             'whatsapp_auto_confirm' => filter_var(
                 Setting::getValue('whatsapp_auto_confirm', config('services.evolution.enabled', false)),
@@ -38,7 +37,6 @@ class AdminSettingController extends Controller
         $validated = $request->validate([
             'store_name' => ['nullable', 'string', 'max:80'],
             'admin_order_email' => ['required', 'email', 'max:150'],
-            'free_shipping_threshold' => ['required', 'numeric', 'min:0'],
             'shipping_fee' => ['required', 'numeric', 'min:0'],
             'announcement_text' => ['required', 'string', 'max:240'],
             'announcement_text_ar' => ['nullable', 'string', 'max:240'],

@@ -2,13 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { cachedApiRequest, invalidateApiCache } from '../lib/api';
 
 const StoreContext = createContext(null);
-const STORE_CACHE_KEY = 'avero_store_bootstrap_v2';
+const STORE_CACHE_KEY = 'avero_store_bootstrap_v3';
 
 const DEFAULT_CONFIG = {
   store_name: 'Avero',
-  announcement_text: 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available',
-  announcement_text_ar: 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
-  free_shipping_threshold: 2000,
+  announcement_text: 'Delivery to all Egyptian governorates • Cash on Delivery Available',
+  announcement_text_ar: 'توصيل لجميع محافظات مصر • متاح الدفع عند الاستلام',
   shipping_fee: 85,
   whatsapp_number: '',
   currency: 'EGP',

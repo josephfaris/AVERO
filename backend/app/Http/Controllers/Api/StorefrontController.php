@@ -190,9 +190,8 @@ class StorefrontController extends Controller
 
         return [
             'store_name' => $settings['store_name'] ?? 'Avero',
-            'announcement_text' => $settings['announcement_text'] ?? 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available',
-            'announcement_text_ar' => $settings['announcement_text_ar'] ?? 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
-            'free_shipping_threshold' => (float) ($settings['free_shipping_threshold'] ?? 2000),
+            'announcement_text' => $settings['announcement_text'] ?? 'Delivery to all Egyptian governorates • Cash on Delivery Available',
+            'announcement_text_ar' => $settings['announcement_text_ar'] ?? 'توصيل لجميع محافظات مصر • متاح الدفع عند الاستلام',
             'shipping_fee' => (float) ($settings['shipping_fee'] ?? 85),
             'whatsapp_number' => $settings['whatsapp_number'] ?? '',
             'currency' => $settings['currency'] ?? 'EGP',

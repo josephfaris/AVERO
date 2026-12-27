@@ -120,12 +120,10 @@ export default function CheckoutPage() {
     : '';
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-  const threshold = Number(config.free_shipping_threshold || 2000);
   const baseShipping = selectedZone
     ? Number(selectedZone.shipping_fee)
     : Number(config.shipping_fee || 85);
-  const shippingFee =
-    discountedSubtotal >= threshold ? 0 : form.governorate ? baseShipping : null;
+  const shippingFee = form.governorate ? baseShipping : null;
   const shippingText =
     shippingFee === null
       ? t('shippingPending')

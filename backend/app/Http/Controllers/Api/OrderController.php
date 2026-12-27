@@ -169,10 +169,7 @@ class OrderController extends Controller
             }
 
             $discountedSubtotal = max(0.0, round($subtotal - $discountAmount, 2));
-            $resolvedShipping = ShippingZone::resolveFeeForGovernorate(
-                trim($validated['governorate']),
-                $discountedSubtotal
-            );
+            $resolvedShipping = ShippingZone::resolveFeeForGovernorate(trim($validated['governorate']));
             $shippingFee = $resolvedShipping['shipping_fee'];
             $total = round($discountedSubtotal + $shippingFee, 2);
 
