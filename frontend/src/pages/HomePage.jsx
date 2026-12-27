@@ -1,13 +1,37 @@
 import { ArrowRight, CheckCircle2, RefreshCw, ShieldCheck, Sparkles, Star, Truck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import { cachedApiRequest } from '../lib/api';
+
+// Product shown on the hero card. Its details come from the catalogue, so the card always matches the product page.
+const HERO_PRODUCT_SLUG =
+  'pi-1775-beige-hot-pink-speckled-plush-long-bathrobe-belted-shawl-collar-lounge-robe';
+
+// "PI-1775 | Long Bathrobe – Lounge Robe" becomes "Long Bathrobe"
+const shortName = (name) => name.split(' | ').pop().split(' – ')[0];
 
 export default function HomePage() {
   const { config, categories, homeData, loading } = useStore();
   const { t, loc, formatPrice } = useLanguage();
   const { bestsellers, featured, reviews } = homeData;
+  const [heroProduct, setHeroProduct] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    cachedApiRequest(`/api/products/${HERO_PRODUCT_SLUG}`)
+      .then((res) => {
+        if (active) setHeroProduct(res.product);
+      })
+      .catch(() => {
+        // The card stays hidden if the product was removed or the store can't be reached
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div>
@@ -67,26 +91,42 @@ export default function HomePage() {
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-sand aspect-[16/11] bg-sand/50">
                 <img
                   src="/images/hero-banner.jpg"
-                  alt={t('heroCardTitle')}
+                  alt={t('heroImageAlt')}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute bottom-4 start-4 end-4 sm:end-auto sm:max-w-xs bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-sand shadow-lg">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-terracotta">
-                        {t('heroCardTag')}
-                      </p>
-                      <p className="font-semibold text-sm text-espresso">{t('heroCardTitle')}</p>
-                      <p className="text-xs text-cocoa">{t('heroCardSub')}</p>
+                {heroProduct && (
+                  <div className="absolute bottom-4 start-4 end-4 sm:end-auto sm:max-w-sm bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-sand shadow-lg">
+                    <div className="flex items-center gap-3">
+                      {heroProduct.images?.[0] && (
+                        <img
+                          src={heroProduct.images[0]}
+                          alt=""
+                          className="w-14 h-[72px] rounded-xl object-cover shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1 text-start">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-terracotta">
+                          {t('heroCardTag')}
+                        </p>
+                        <p className="font-semibold text-sm text-espresso leading-snug line-clamp-2">
+                          {shortName(loc(heroProduct, 'name'))}
+                        </p>
+                        <p className="text-xs text-cocoa mt-0.5">
+                          {formatPrice(heroProduct.price)}
+                          {heroProduct.stock <= 0 && (
+                            <span className="font-semibold text-red-600"> • {t('soldOut')}</span>
+                          )}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/product/${heroProduct.slug}`}
+                        className="px-3.5 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold hover:bg-terracotta transition shrink-0"
+                      >
+                        {t('viewBtn')}
+                      </Link>
                     </div>
-                    <Link
-                      to="/category/women-warmers"
-                      className="px-3.5 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold hover:bg-terracotta transition shrink-0"
-                    >
-                      {t('viewBtn')}
-                    </Link>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
