@@ -108,7 +108,6 @@ export default function ProductDetailPage() {
       }
     }
     loadProduct();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     return () => {
       active = false;
     };
@@ -204,6 +203,7 @@ export default function ProductDetailPage() {
         size: selectedSize,
         quantity,
         variant: activeVariant,
+        openDrawer: false,
       }
     );
     navigate('/checkout');
@@ -317,14 +317,15 @@ export default function ProductDetailPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               {product.reviews_count > 0 && (
-                <a
-                  href="#reviews"
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('reviews')?.scrollIntoView()}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-espresso bg-white px-2.5 py-1 rounded-full border border-sand hover:border-terracotta transition"
                 >
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                   {Number(product.rating).toFixed(1)} ({product.reviews_count}{' '}
                   {t('reviewsWord')})
-                </a>
+                </button>
               )}
               {effectiveStock > 0 ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-sage bg-sage/10 px-2.5 py-1 rounded-full">
@@ -595,7 +596,7 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Customer Reviews Section */}
-      <section id="reviews" className="mt-16 pt-12 border-t border-sand">
+      <section id="reviews" className="scroll-mt-20 mt-16 pt-12 border-t border-sand">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5 space-y-6">
             {reviewSummary.total > 0 && (

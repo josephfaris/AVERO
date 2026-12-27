@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
-import { cachedApiRequest } from '../lib/api';
+import { cachedApiRequest, peekApiCache } from '../lib/api';
 
 export default function ShopPage() {
   const { slug } = useParams();
@@ -12,12 +12,19 @@ export default function ShopPage() {
   const { categories } = useStore();
   const { t, loc } = useLanguage();
 
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-
   const search = searchParams.get('search') || '';
   const sort = searchParams.get('sort') || 'newest';
   const [searchInput, setSearchInput] = useState(search);
+
+  const params = new URLSearchParams();
+  if (slug) params.set('category', slug);
+  if (search) params.set('search', search);
+  params.set('sort', sort);
+  params.set('per_page', '60');
+  const productsUrl = `/api/products?${params.toString()}`;
+
+  const [products, setProducts] = useState(() => peekApiCache(productsUrl)?.data || []);
+  const [loading, setLoading] = useState(() => !peekApiCache(productsUrl));
 
   useEffect(() => {
     setSearchInput(search);
@@ -26,20 +33,17 @@ export default function ShopPage() {
   useEffect(() => {
     let active = true;
     async function loadProducts() {
-      setLoading(true);
+      // Show a list the shopper already saw right away (e.g. on back), then refresh it.
+      const cached = peekApiCache(productsUrl);
+      if (cached) setProducts(cached.data || []);
+      setLoading(!cached);
       try {
-        const params = new URLSearchParams();
-        if (slug) params.set('category', slug);
-        if (search) params.set('search', search);
-        if (sort) params.set('sort', sort);
-        params.set('per_page', '60');
-
-        const res = await cachedApiRequest(`/api/products?${params.toString()}`, { ttlMs: 25000 });
+        const res = await cachedApiRequest(productsUrl, { ttlMs: 25000 });
         if (active) {
           setProducts(res.data || []);
         }
       } catch {
-        if (active) setProducts([]);
+        if (active && !cached) setProducts([]);
       } finally {
         if (active) setLoading(false);
       }
@@ -48,7 +52,7 @@ export default function ShopPage() {
     return () => {
       active = false;
     };
-  }, [slug, search, sort]);
+  }, [productsUrl]);
 
   let currentCategory = null;
   let activeParent = null;
@@ -75,7 +79,7 @@ export default function ShopPage() {
   const handleSortChange = (nextSort) => {
     const next = new URLSearchParams(searchParams);
     next.set('sort', nextSort);
-    setSearchParams(next);
+    setSearchParams(next, { replace: true, state: { keepScroll: true } });
   };
 
   const handleSearchSubmit = (e) => {
@@ -86,14 +90,14 @@ export default function ShopPage() {
     } else {
       next.delete('search');
     }
-    setSearchParams(next);
+    setSearchParams(next, { state: { keepScroll: true } });
   };
 
   const clearSearch = () => {
     setSearchInput('');
     const next = new URLSearchParams(searchParams);
     next.delete('search');
-    setSearchParams(next);
+    if (search) setSearchParams(next, { state: { keepScroll: true } });
   };
 
   return (
@@ -237,7 +241,7 @@ export default function ShopPage() {
           <p className="text-sm text-cocoa mb-6">{t('noMatchDesc')}</p>
           <Link
             to="/shop"
-            onClick={clearSearch}
+            onClick={() => setSearchInput('')}
             className="inline-block px-6 py-3 rounded-xl bg-terracotta text-white text-sm font-semibold hover:bg-terracotta-dark transition"
           >
             {t('viewAllProducts')}

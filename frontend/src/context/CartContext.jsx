@@ -24,7 +24,7 @@ export function CartProvider({ children }) {
 
   const addToCart = (
     product,
-    { color = null, size = null, quantity = 1, variant = null } = {}
+    { color = null, size = null, quantity = 1, variant = null, openDrawer = true } = {}
   ) => {
     let resolvedVariant = variant;
     if (!resolvedVariant && Array.isArray(product?.variants) && product.variants.length > 0) {
@@ -97,7 +97,7 @@ export function CartProvider({ children }) {
         },
       ];
     });
-    setIsCartOpen(true);
+    if (openDrawer) setIsCartOpen(true);
   };
 
   const updateQuantity = (key, quantity) => {
