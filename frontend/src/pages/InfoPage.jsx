@@ -12,7 +12,7 @@ const PAGES = {
       sections: [
         {
           heading: 'Delivery Times & Rates',
-          body: 'Cairo & Giza: 1–2 business days (60 EGP). Alexandria & Delta: 2–3 business days. Upper Egypt, Canal Cities & Red Sea/Sinai: 3–6 business days. Exact governorate fees appear automatically at checkout. Orders above the free-shipping threshold ship free.',
+          body: 'Cairo & Giza: 1–2 business days (60 EGP). Alexandria & Delta: 2–3 business days. Upper Egypt, Canal Cities & Red Sea/Sinai: 3–6 business days. Exact governorate fees appear automatically at checkout.',
         },
         {
           heading: '14-Day Easy Exchange & Return',
@@ -31,7 +31,7 @@ const PAGES = {
       sections: [
         {
           heading: 'مواعيد وأسعار الشحن',
-          body: 'القاهرة والجيزة: 1–2 يوم عمل (60 ج.م). الإسكندرية والدلتا: 2–3 أيام عمل. الصعيد ومدن القناة والبحر الأحمر وسيناء: 3–6 أيام عمل. تظهر تكلفة الشحن تلقائياً عند إتمام الطلب، والشحن مجاني فوق الحد المعلن في الموقع.',
+          body: 'القاهرة والجيزة: 1–2 يوم عمل (60 ج.م). الإسكندرية والدلتا: 2–3 أيام عمل. الصعيد ومدن القناة والبحر الأحمر وسيناء: 3–6 أيام عمل. تظهر تكلفة الشحن تلقائياً عند إتمام الطلب.',
         },
         {
           heading: 'الاستبدال والاسترجاع خلال 14 يوماً',

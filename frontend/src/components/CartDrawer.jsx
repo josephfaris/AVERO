@@ -1,19 +1,13 @@
-import { Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useStore } from '../context/StoreContext';
 
 export default function CartDrawer() {
   const { items, subtotal, isCartOpen, closeCart, updateQuantity, removeItem } = useCart();
-  const { config } = useStore();
   const { t, formatPrice, translateColor, translateSize } = useLanguage();
 
   if (!isCartOpen) return null;
-
-  const threshold = Number(config.free_shipping_threshold || 2000);
-  const remaining = Math.max(0, threshold - subtotal);
-  const progress = Math.min(100, (subtotal / threshold) * 100);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -34,24 +28,6 @@ export default function CartDrawer() {
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
-
-        {/* Free Shipping Progress */}
-        <div className="px-5 py-3.5 bg-sand/40 border-b border-sand">
-          <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-espresso mb-2">
-            <Truck className="w-4 h-4 text-terracotta shrink-0" />
-            {remaining > 0 ? (
-              <span>{t('cartRemaining', { amount: formatPrice(remaining) })}</span>
-            ) : (
-              <span className="text-sage font-semibold">{t('cartUnlocked')}</span>
-            )}
-          </div>
-          <div className="w-full h-2 bg-sand rounded-full overflow-hidden">
-            <div
-              className="h-full bg-terracotta transition-all duration-300 rounded-full"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
         </div>
 
         {/* Cart Items */}

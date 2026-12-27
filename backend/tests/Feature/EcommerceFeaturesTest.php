@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use App\Models\ShippingZone;
 use App\Models\User;
 use Database\Seeders\ShippingZoneSeeder;
@@ -94,7 +95,7 @@ class EcommerceFeaturesTest extends TestCase
 
         $res->assertOk()
             ->assertJsonStructure([
-                'config' => ['store_name', 'free_shipping_threshold', 'shipping_fee'],
+                'config' => ['store_name', 'shipping_fee'],
                 'categories',
                 'bestsellers',
                 'featured',
@@ -212,8 +213,8 @@ class EcommerceFeaturesTest extends TestCase
         $orderRes->assertCreated()
             ->assertJsonPath('order.subtotal', 2400)
             ->assertJsonPath('order.discount_amount', 300)
-            ->assertJsonPath('order.shipping_fee', 0)
-            ->assertJsonPath('order.total', 2100)
+            ->assertJsonPath('order.shipping_fee', 85)
+            ->assertJsonPath('order.total', 2185)
             ->assertJsonPath('email_queued', true);
 
         $this->assertSame(3, $variantInStock->fresh()->stock);
@@ -486,7 +487,7 @@ class EcommerceFeaturesTest extends TestCase
         $zonesRes = $this->getJson('/api/shipping-zones')->assertOk();
         $this->assertFalse(collect($zonesRes->json())->contains('governorate', 'North Sinai'));
 
-        // Order to Cairo (subtotal 1200 < 2000 threshold) gets 55 EGP shipping
+        // Order to Cairo gets 55 EGP shipping
         $this->postJson('/api/orders', [
             'customer_name' => 'Cairo Buyer',
             'customer_phone' => '01011111111',
@@ -497,7 +498,7 @@ class EcommerceFeaturesTest extends TestCase
             ->assertJsonPath('order.shipping_fee', 55)
             ->assertJsonPath('order.total', 1255);
 
-        // Order to Aswan (subtotal 1200 < 2000) gets 115 EGP shipping
+        // Order to Aswan gets 115 EGP shipping
         $this->postJson('/api/orders', [
             'customer_name' => 'Aswan Buyer',
             'customer_phone' => '01022222222',
@@ -517,16 +518,31 @@ class EcommerceFeaturesTest extends TestCase
             'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1]],
         ])->assertStatus(422);
 
-        // Order >= 2000 EGP threshold still gets Free Shipping (0)
+        // A large order still pays the governorate rate: no automatic free shipping
         $this->postJson('/api/orders', [
-            'customer_name' => 'Free Ship Buyer',
+            'customer_name' => 'Large Order Buyer',
             'customer_phone' => '01044444444',
             'governorate' => 'Aswan',
             'address' => 'Aswan Center',
             'items' => [['product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 2]],
         ])->assertCreated()
-            ->assertJsonPath('order.shipping_fee', 0)
-            ->assertJsonPath('order.total', 2400);
+            ->assertJsonPath('order.shipping_fee', 115)
+            ->assertJsonPath('order.total', 2515);
+    }
+
+    public function test_free_shipping_announcement_is_replaced_but_custom_text_is_kept(): void
+    {
+        $migration = require database_path('migrations/2026_12_27_100001_remove_free_shipping_announcement.php');
+
+        Setting::setValue('announcement_text', 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available');
+        Setting::setValue('announcement_text_ar', 'خصومات الشتاء بدأت');
+        $migration->up();
+
+        $this->getJson('/api/home')
+            ->assertOk()
+            ->assertJsonPath('config.announcement_text', 'Delivery to all Egyptian governorates • Cash on Delivery Available')
+            ->assertJsonPath('config.announcement_text_ar', 'خصومات الشتاء بدأت')
+            ->assertJsonMissingPath('config.free_shipping_threshold');
     }
 
     public function test_customer_tokens_cannot_reach_admin_routes_even_for_admin_accounts(): void

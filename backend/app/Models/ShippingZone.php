@@ -43,9 +43,9 @@ class ShippingZone extends Model
     }
 
     /**
-     * Resolve shipping fee and matching zone for a governorate and discounted subtotal.
+     * Resolve shipping fee and matching zone for a governorate.
      */
-    public static function resolveFeeForGovernorate(string $governorate, float $discountedSubtotal): array
+    public static function resolveFeeForGovernorate(string $governorate): array
     {
         $normalized = trim($governorate);
         $zone = static::query()->where('governorate', $normalized)->first();
@@ -62,14 +62,11 @@ class ShippingZone extends Model
             ]);
         }
 
-        $threshold = (float) Setting::getValue('free_shipping_threshold', 2000);
         $fallbackFee = (float) Setting::getValue('shipping_fee', 85);
-        $baseFee = $zone ? (float) $zone->shipping_fee : $fallbackFee;
-        $fee = $discountedSubtotal >= $threshold ? 0.0 : $baseFee;
+        $fee = $zone ? (float) $zone->shipping_fee : $fallbackFee;
 
         return [
             'shipping_fee' => round($fee, 2),
-            'base_fee' => round($baseFee, 2),
             'zone' => $zone,
         ];
     }

@@ -37,10 +37,9 @@ class DatabaseSeeder extends Seeder
         $settings = [
             'store_name' => 'Avero',
             'admin_order_email' => $adminEmail,
-            'free_shipping_threshold' => '2000',
             'shipping_fee' => '60',
-            'announcement_text' => 'Free Shipping across Egypt on orders over 2,000 EGP • Cash on Delivery Available',
-            'announcement_text_ar' => 'شحن مجاني لجميع محافظات مصر للطلبات فوق 2,000 ج.م • متاح الدفع عند الاستلام',
+            'announcement_text' => 'Delivery to all Egyptian governorates • Cash on Delivery Available',
+            'announcement_text_ar' => 'توصيل لجميع محافظات مصر • متاح الدفع عند الاستلام',
             'whatsapp_number' => (string) config('app.seed.whatsapp_number') ?: ($withDemoData ? '+201000000000' : ''),
             'whatsapp_auto_confirm' => '0',
             'whatsapp_notify_admin' => '1',

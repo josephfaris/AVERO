@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, RefreshCw, ShieldCheck, Sparkles, Star, Truck } from 'lucide-react';
+import { ArrowRight, RefreshCw, ShieldCheck, Sparkles, Star, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
@@ -14,7 +14,7 @@ const HERO_PRODUCT_SLUG =
 const shortName = (name) => name.split(' | ').pop().split(' – ')[0];
 
 export default function HomePage() {
-  const { config, categories, homeData, loading } = useStore();
+  const { categories, homeData, loading } = useStore();
   const { t, loc, formatPrice } = useLanguage();
   const { bestsellers, featured, reviews } = homeData;
   const [heroProduct, setHeroProduct] = useState(null);
@@ -307,28 +307,6 @@ export default function HomePage() {
           {featured.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
-        </div>
-      </section>
-
-      {/* Bundle / Free Shipping Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="rounded-3xl bg-gradient-to-r from-terracotta to-terracotta-dark text-white p-7 sm:p-12 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg">
-          <div className="space-y-2 text-center md:text-start">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {t('bundleBadge')}
-            </div>
-            <h2 className="font-serif text-2xl sm:text-4xl font-bold">
-              {t('bundleTitle', { amount: formatPrice(config.free_shipping_threshold) })}
-            </h2>
-            <p className="text-sm sm:text-base text-white/90 max-w-xl">{t('bundleDesc')}</p>
-          </div>
-          <Link
-            to="/shop"
-            className="px-7 py-3.5 rounded-xl bg-white text-espresso font-bold text-sm hover:bg-cream transition shrink-0 shadow-sm"
-          >
-            {t('bundleCta')}
-          </Link>
         </div>
       </section>
 
