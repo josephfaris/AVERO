@@ -42,11 +42,21 @@ class AdminSettingController extends Controller
             'shipping_fee' => ['required', 'numeric', 'min:0'],
             'announcement_text' => ['required', 'string', 'max:240'],
             'announcement_text_ar' => ['nullable', 'string', 'max:240'],
-            'whatsapp_number' => ['required', 'string', 'max:30'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30', function ($attribute, $value, $fail) {
+                $digits = strlen((string) preg_replace('/\D+/', '', (string) $value));
+                if ($digits < 10 || $digits > 15) {
+                    $fail('Enter a valid WhatsApp number, for example 01012345678, or leave it empty. / اكتب رقم واتساب صحيح أو سيبه فاضي.');
+                }
+            }],
             'whatsapp_auto_confirm' => ['nullable', 'boolean'],
             'whatsapp_notify_admin' => ['nullable', 'boolean'],
             'whatsapp_message_lang' => ['nullable', 'string', 'in:ar,en,both'],
         ]);
+
+        // An emptied field arrives as null; save it as empty so the old number is really removed
+        if (array_key_exists('whatsapp_number', $validated)) {
+            $validated['whatsapp_number'] = trim((string) $validated['whatsapp_number']);
+        }
 
         foreach ($validated as $key => $value) {
             if ($value !== null) {

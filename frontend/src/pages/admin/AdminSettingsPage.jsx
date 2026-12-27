@@ -297,15 +297,18 @@ export default function AdminSettingsPage() {
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa mb-1.5">
-            WhatsApp Support / Admin Alert Number *
+            WhatsApp Support / Admin Alert Number
           </label>
           <input
             type="text"
-            required
             value={form.whatsapp_number}
             onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
+            placeholder="01012345678"
             className="w-full rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta/40"
           />
+          <p className="text-xs text-cocoa mt-1">
+            Optional. While it is empty, customers don&apos;t see any WhatsApp buttons.
+          </p>
         </div>
 
         {/* Evolution API Automation Settings */}
@@ -430,7 +433,7 @@ export default function AdminSettingsPage() {
               type="text"
               value={waTestPhone}
               onChange={(e) => setWaTestPhone(e.target.value)}
-              placeholder={`Test phone (default: ${form.whatsapp_number})`}
+              placeholder={form.whatsapp_number ? `Test phone (default: ${form.whatsapp_number})` : 'Test phone'}
               className="flex-1 rounded-xl border border-sand bg-cream px-3.5 py-2 text-xs text-espresso"
             />
             <button
