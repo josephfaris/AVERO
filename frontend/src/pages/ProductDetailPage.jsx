@@ -89,7 +89,7 @@ export default function ProductDetailPage() {
         setReviews(res.reviews || []);
         setReviewSummary(
           res.review_summary || {
-            average: p?.rating || 5,
+            average: p?.rating || 0,
             total: p?.reviews_count || 0,
             breakdown: {},
           }
@@ -316,14 +316,16 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-6 space-y-6">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <a
-                href="#reviews"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-espresso bg-white px-2.5 py-1 rounded-full border border-sand hover:border-terracotta transition"
-              >
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                {Number(product.rating || 4.8).toFixed(1)} ({product.reviews_count || 0}{' '}
-                {t('reviewsWord')})
-              </a>
+              {product.reviews_count > 0 && (
+                <a
+                  href="#reviews"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-espresso bg-white px-2.5 py-1 rounded-full border border-sand hover:border-terracotta transition"
+                >
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  {Number(product.rating).toFixed(1)} ({product.reviews_count}{' '}
+                  {t('reviewsWord')})
+                </a>
+              )}
               {effectiveStock > 0 ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-sage bg-sage/10 px-2.5 py-1 rounded-full">
                   <Check className="w-3.5 h-3.5" />
@@ -596,53 +598,54 @@ export default function ProductDetailPage() {
       <section id="reviews" className="mt-16 pt-12 border-t border-sand">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white rounded-3xl border border-sand p-6 space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-terracotta">
-                {t('custReviewsEyebrow')}
-              </p>
-              <div className="flex items-end gap-4">
-                <div className="font-serif text-4xl font-bold text-espresso">
-                  {Number(reviewSummary.average || product.rating || 5).toFixed(1)}
-                </div>
-                <div>
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-4 h-4 ${
-                          s <= Math.round(reviewSummary.average || 5)
-                            ? 'fill-current'
-                            : 'text-sand'
-                        }`}
-                      />
-                    ))}
+            {reviewSummary.total > 0 && (
+              <div className="bg-white rounded-3xl border border-sand p-6 space-y-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-terracotta">
+                  {t('custReviewsEyebrow')}
+                </p>
+                <div className="flex items-end gap-4">
+                  <div className="font-serif text-4xl font-bold text-espresso">
+                    {Number(reviewSummary.average).toFixed(1)}
                   </div>
-                  <p className="text-xs text-cocoa mt-1">
-                    {t('basedOnReviews', { count: reviewSummary.total || 0 })}
-                  </p>
+                  <div>
+                    <div className="flex items-center gap-1 text-amber-400">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-4 h-4 ${
+                            s <= Math.round(reviewSummary.average)
+                              ? 'fill-current'
+                              : 'text-sand'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs text-cocoa mt-1">
+                      {t('basedOnReviews', { count: reviewSummary.total })}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = Number(reviewSummary.breakdown?.[String(star)] || 0);
+                    const pct = Math.round((count / reviewSummary.total) * 100);
+                    return (
+                      <div key={star} className="flex items-center gap-2 text-xs text-cocoa">
+                        <span className="w-6 font-semibold">{star}★</span>
+                        <div className="flex-1 h-2 rounded-full bg-cream overflow-hidden border border-sand/60">
+                          <div
+                            className="h-full bg-amber-400 rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-7 text-end">{count}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-
-              <div className="space-y-1.5 pt-2">
-                {[5, 4, 3, 2, 1].map((star) => {
-                  const count = Number(reviewSummary.breakdown?.[String(star)] || 0);
-                  const pct =
-                    reviewSummary.total > 0 ? Math.round((count / reviewSummary.total) * 100) : 0;
-                  return (
-                    <div key={star} className="flex items-center gap-2 text-xs text-cocoa">
-                      <span className="w-6 font-semibold">{star}★</span>
-                      <div className="flex-1 h-2 rounded-full bg-cream overflow-hidden border border-sand/60">
-                        <div
-                          className="h-full bg-amber-400 rounded-full"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      <span className="w-7 text-end">{count}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            )}
 
             {/* Write a Review Form */}
             <form

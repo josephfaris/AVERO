@@ -79,10 +79,12 @@ export default function ProductCard({ product }) {
         <div>
           <div className="flex items-center justify-between gap-2 text-[11px] text-cocoa/80 mb-1">
             <span className="truncate">{categoryName}</span>
-            <span className="inline-flex items-center gap-0.5 shrink-0 font-medium text-espresso">
-              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-              {Number(product.rating || 4.8).toFixed(1)}
-            </span>
+            {product.reviews_count > 0 && (
+              <span className="inline-flex items-center gap-0.5 shrink-0 font-medium text-espresso">
+                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                {Number(product.rating).toFixed(1)}
+              </span>
+            )}
           </div>
 
           <Link
