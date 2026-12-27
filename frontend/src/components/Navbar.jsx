@@ -6,6 +6,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useScrollLock } from '../lib/useScrollLock';
 
 export default function Navbar() {
   const { config, categories, loading } = useStore();
@@ -21,12 +22,24 @@ export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  useScrollLock(mobileMenuOpen);
+
   // Close menus/dropdowns on navigation
   useEffect(() => {
     setOpenDropdownId(null);
     setMobileMenuOpen(false);
     setSearchOpen(false);
-  }, [location.pathname, location.search]);
+  }, [location.key]);
+
+  // The drawer is hidden on desktop widths, so close it when the screen grows (e.g. tablet rotation)
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e) => {
+      if (e.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener('change', handleChange);
+    return () => desktop.removeEventListener('change', handleChange);
+  }, []);
 
   // Close dropdown on outside click or Escape key
   useEffect(() => {

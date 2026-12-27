@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import ScrollManager from './components/ScrollManager';
 import StorefrontLayout from './components/StorefrontLayout';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
@@ -43,6 +44,7 @@ function PageLoader() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollManager />
       <LanguageProvider>
         <AuthProvider>
           <CustomerAuthProvider>
