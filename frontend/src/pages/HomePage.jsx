@@ -47,7 +47,7 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-sand max-w-md mx-auto lg:mx-0 text-start">
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-sand max-w-md mx-auto lg:mx-0 text-start">
                 <div>
                   <div className="font-serif text-xl sm:text-2xl font-bold text-espresso">
                     {t('stat1Val')}
@@ -59,12 +59,6 @@ export default function HomePage() {
                     {t('stat2Val')}
                   </div>
                   <div className="text-xs text-cocoa">{t('stat2Lbl')}</div>
-                </div>
-                <div>
-                  <div className="font-serif text-xl sm:text-2xl font-bold text-espresso">
-                    {t('stat3Val')}
-                  </div>
-                  <div className="text-xs text-cocoa">{t('stat3Lbl')}</div>
                 </div>
               </div>
             </div>
