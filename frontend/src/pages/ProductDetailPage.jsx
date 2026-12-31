@@ -117,18 +117,15 @@ export default function ProductDetailPage() {
 
   const colorImageMap = useMemo(() => {
     const map = new Map();
-    const baseImg = product?.images?.[0] || '/images/women-warmers.jpg';
     for (const v of variants) {
       if (v.color && v.image_url && !map.has(v.color)) {
         map.set(v.color, v.image_url);
       }
     }
     if (Array.isArray(product?.colors)) {
-      product.colors.forEach((c, idx) => {
+      product.colors.forEach((c) => {
         if (c?.name && c?.image_url && !map.has(c.name)) {
           map.set(c.name, c.image_url);
-        } else if (idx === 0 && c?.name && !map.has(c.name)) {
-          map.set(c.name, baseImg);
         }
       });
     }
@@ -149,12 +146,9 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!selectedColor || galleryImages.length === 0) return;
-    const colorImg = colorImageMap.get(selectedColor);
-    if (!colorImg) return;
-    const idx = galleryImages.indexOf(colorImg);
-    if (idx !== -1) {
-      setActiveImage(idx);
-    }
+    // A color without its own photo goes back to the main photo, not the last color viewed
+    const idx = galleryImages.indexOf(colorImageMap.get(selectedColor));
+    setActiveImage(Math.max(idx, 0));
   }, [selectedColor, colorImageMap, galleryImages]);
 
   const activeVariant = useMemo(() => {
@@ -224,6 +218,7 @@ export default function ProductDetailPage() {
   const selectedColorMeta = Array.isArray(product.colors)
     ? product.colors.find((c) => c.name === selectedColor)
     : null;
+  const selectedColorHasPhoto = colorImageMap.has(selectedColor);
   const hasDiscount =
     product.compare_at_price && Number(product.compare_at_price) > effectivePrice;
   const savings = hasDiscount ? Number(product.compare_at_price) - effectivePrice : 0;
@@ -342,7 +337,11 @@ export default function ProductDetailPage() {
                   className="w-3 h-3 rounded-full border border-espresso/25 shrink-0"
                   style={{ backgroundColor: selectedColorMeta.hex || '#C45D3E' }}
                 />
-                <span>{translateColor(selectedColorMeta.name)}</span>
+                <span>
+                  {selectedColorHasPhoto
+                    ? translateColor(selectedColorMeta.name)
+                    : t('colorPhotoMissing', { color: translateColor(selectedColorMeta.name) })}
+                </span>
               </div>
             )}
           </div>

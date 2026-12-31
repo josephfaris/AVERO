@@ -18,13 +18,12 @@ export default function ProductCard({ product }) {
   const baseImage = product.images?.[0] || '/images/women-warmers.jpg';
   const image = activeColorImg || baseImage;
 
-  const resolveColorImage = (colorObj, idx) => {
+  const resolveColorImage = (colorObj) => {
     if (colorObj?.image_url) return colorObj.image_url;
     const match = Array.isArray(product.variants)
       ? product.variants.find((v) => v.color === colorObj?.name && v.image_url)
       : null;
-    if (match?.image_url) return match.image_url;
-    return idx === 0 ? baseImage : null;
+    return match?.image_url || null;
   };
   const hasDiscount =
     product.compare_at_price && Number(product.compare_at_price) > Number(product.price);
@@ -110,8 +109,8 @@ export default function ProductCard({ product }) {
           {/* Color Swatches */}
           {Array.isArray(product.colors) && product.colors.length > 0 && (
             <div className="flex items-center gap-1.5 mt-2">
-              {product.colors.slice(0, 4).map((c, idx) => {
-                const swatchImg = resolveColorImage(c, idx);
+              {product.colors.slice(0, 4).map((c) => {
+                const swatchImg = resolveColorImage(c);
                 const isActive = activeColorName === c.name;
                 return (
                   <button
@@ -120,18 +119,14 @@ export default function ProductCard({ product }) {
                     title={translateColor(c.name)}
                     aria-label={translateColor(c.name)}
                     onMouseEnter={() => {
-                      if (swatchImg) {
-                        setActiveColorImg(swatchImg);
-                        setActiveColorName(c.name);
-                      }
+                      setActiveColorImg(swatchImg);
+                      setActiveColorName(c.name);
                     }}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (swatchImg) {
-                        setActiveColorImg(swatchImg);
-                        setActiveColorName(c.name);
-                      }
+                      setActiveColorImg(swatchImg);
+                      setActiveColorName(c.name);
                     }}
                     className={`w-3.5 h-3.5 rounded-full border transition ${
                       isActive

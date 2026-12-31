@@ -16,6 +16,58 @@ class ZoormartCatalogSeeder extends Seeder
 {
     private const PLACEHOLDER_SUBTITLE = 'Avero Winter Collection — Coming Soon';
 
+    /** Photo of each color, by product slug. Leave a color out until it has a photo that really shows it. */
+    public const COLOR_IMAGES = [
+        'co-0610-darling-velvet-crewneck-top-border-print-wide-leg-loungewear-set' => [
+            'Charcoal' => '/images/women-co0610-darling-velvet.jpg',
+            'Olive Green' => '/images/women-co0610-olive-green.jpg',
+        ],
+        'co-0645-are-coming-crewneck-top-plaid-wide-leg-loungewear-set' => [
+            'Charcoal' => '/images/women-co0645-charcoal.jpg',
+            'Olive Green' => '/images/women-co0645-plaid.jpg',
+        ],
+        'co-0642-california-varsity-stripe-crewneck-sweatshirt-wide-leg-lounge-set' => [
+            'Slate Blue' => '/images/women-co0642-slate-blue.jpg',
+            'Burgundy' => '/images/women-co0642-burgundy.jpg',
+        ],
+        'co-0845-plus-size-floral-velvet-crewneck-top-wide-leg-loungewear-set' => [
+            'Mauve Plum' => '/images/women-co0845-floral-velvet.jpg',
+            'Burgundy Floral' => '/images/women-co0845-burgundy-floral.jpg',
+            'Olive Floral' => '/images/women-co0845-olive-floral.jpg',
+        ],
+        'ni-0167-ribbed-half-zip-striped-tracksuit-loungewear-co-ord-set' => [
+            'Black' => '/images/women-ni0167-black.jpg',
+            'Sage Teal' => '/images/women-ni0167-halfzip-striped.jpg',
+            'Terracotta' => '/images/women-ni0167-terracotta.jpg',
+        ],
+        'ta-985-ribbed-bell-sleeve-top-with-wide-leg-loungewear-co-ord-set' => [
+            'Sage Green' => '/images/women-ta985-bell-sleeve.jpg',
+            'Coral Peach' => '/images/women-ta985-coral-peach.jpg',
+            'Black' => '/images/women-ta985-black.jpg',
+        ],
+        'ro-ribbed-velvet-lace-trim-v-neck-two-piece-winter-loungewear-set' => [
+            'Emerald Teal' => '/images/women-ro-ribbed-lace.jpg',
+        ],
+        'women-cotton-thermal-set-light-lining' => [
+            'Cashmere' => '/images/women-thermal.jpg',
+        ],
+        'cozy-cream-ribbed-patchwork-loungewear-set' => [
+            'Warm Cream' => '/images/women-cream-patchwork.jpg',
+        ],
+        'kids-premium-cotton-thermal-underwear-set-boys' => [
+            'Dark Grey' => '/images/kids-thermal-boys.jpg',
+        ],
+        'kids-premium-cotton-thermal-underwear-set-girls' => [
+            'Rose' => '/images/kids-thermal-girls.jpg',
+        ],
+        'kids-premium-cotton-thermal-underwear-set-boys-girls-ages-2-16-years' => [
+            'Beige' => '/images/kids-thermal.jpg',
+        ],
+        'girls-cherry-print-winter-sweatshirt-pants-set-co-0305' => [
+            'Pink' => '/images/kids-cherry-pajama.jpg',
+        ],
+    ];
+
     /**
      * Imports all 44 product names & prices from zoormart.com mapped into Avero's
      * Men / Women / Kids -> Warmers / Thermal / Pajamas hierarchy, with Arabic titles.
@@ -27,7 +79,111 @@ class ZoormartCatalogSeeder extends Seeder
     {
         $categories = Category::query()->get()->keyBy('slug');
 
-        $items = [
+        $items = self::items();
+
+        $washing = [
+            'en' => 'Machine wash cold on gentle cycle. Do not bleach.',
+            'ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
+        ];
+        // Real colors, sizes, per-size prices and descriptions, keyed by product slug
+        $details = json_decode(
+            (string) file_get_contents(database_path('data/zoormart-details.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        // Once imported, a missing product was renamed or deleted by the admin, so it is not created again
+        $slugs = array_map(fn (array $entry) => Str::slug($entry['name']), $items);
+        $alreadyImported = Product::query()->whereIn('slug', $slugs)->exists();
+
+        $kept = DB::transaction(function () use ($items, $categories, $details, $washing, $alreadyImported) {
+            $kept = [];
+            foreach ($items as $entry) {
+                $category = $categories->get($entry['cat']) ?? $categories->first();
+                if (! $category) {
+                    continue;
+                }
+
+                $slug = Str::slug($entry['name']);
+                $info = $details[$slug] ?? throw new RuntimeException("Missing details for product '{$slug}'.");
+
+                $product = Product::query()->where('slug', $slug)->first();
+                if ($product ? ! $this->isUntouchedPlaceholder($product, $entry, $category->id) : $alreadyImported) {
+                    if (! $product || $product->subtitle === self::PLACEHOLDER_SUBTITLE) {
+                        $kept[] = $entry['name'];
+                    }
+
+                    continue;
+                }
+
+                $attributes = [
+                    'subtitle' => $info['subtitle'],
+                    'subtitle_ar' => $info['subtitle_ar'],
+                    'description' => $info['description'],
+                    'description_ar' => $info['description_ar'],
+                    'fabric_care' => "{$info['fabric']} {$washing['en']}",
+                    'fabric_care_ar' => "{$info['fabric_ar']} {$washing['ar']}",
+                    'price' => $info['price'],
+                ];
+
+                if ($product) {
+                    $product->update($attributes);
+                    $product->variants()->delete();
+                } else {
+                    $product = Product::query()->create([
+                        ...$attributes,
+                        'category_id' => $category->id,
+                        'name' => $entry['name'],
+                        'name_ar' => $entry['name_ar'],
+                        'slug' => $slug,
+                        'compare_at_price' => null,
+                        'stock' => 0,
+                        'images' => [$entry['img']],
+                        'colors' => [],
+                        'sizes' => [],
+                        'is_featured' => $entry['featured'],
+                        'is_bestseller' => $entry['bestseller'],
+                        'is_active' => true,
+                        'rating' => 4.8,
+                        'reviews_count' => 0,
+                    ]);
+                }
+
+                foreach ($info['variants'] as $index => $variant) {
+                    ProductVariant::query()->create([
+                        'product_id' => $product->id,
+                        'color' => $variant['color'],
+                        'color_hex' => $variant['color_hex'],
+                        'image_url' => self::COLOR_IMAGES[$slug][$variant['color']] ?? null,
+                        'size' => $variant['size'],
+                        'sku' => sprintf('AV-%s-%02d', $info['code'], $index + 1),
+                        'stock' => 0,
+                        'price_override' => (float) $variant['price'] === (float) $info['price'] ? null : $variant['price'],
+                        'is_active' => true,
+                    ]);
+                }
+
+                $product->syncStockFromVariants();
+            }
+
+            return $kept;
+        });
+
+        if ($kept !== []) {
+            $this->command?->warn('Left as they are, because they were edited, stocked, ordered, renamed or deleted:');
+            foreach ($kept as $name) {
+                $this->command?->line("  - {$name}");
+            }
+        }
+
+        StorefrontCache::flush();
+    }
+
+    /** The catalog entries: category, names, price, photo and sizes. */
+    public static function items(): array
+    {
+        return [
             // --- WOMEN: WARMERS ---
             ['cat' => 'women-warmers', 'name' => 'PI-1775 | Beige & Hot Pink Speckled Plush Long Bathrobe – Belted Shawl-Collar Lounge Robe', 'name_ar' => 'PI-1775 | روب طويل قطيفة بيج منقّط بينك بحزام وياقة شال', 'price' => 1679, 'img' => '/images/women-plush-robe.jpg', 'sizes' => ['S/M', 'L/XL'], 'featured' => true, 'bestseller' => true],
             ['cat' => 'women-warmers', 'name' => 'DI-7132 | Red & Black Buffalo Plaid Hooded Wearable Blanket Cape & Lounge Poncho', 'name_ar' => 'DI-7132 | دفاية بونشو / كاب كاروه أحمر في أسود بكابيشو', 'price' => 809, 'img' => '/images/women-plaid-poncho.jpg', 'sizes' => ['One Size'], 'featured' => true, 'bestseller' => true],
@@ -89,141 +245,6 @@ class ZoormartCatalogSeeder extends Seeder
             ['cat' => 'kids-pajamas', 'name' => 'Elegant & Cozy Winter Style Kids Pajama Set', 'name_ar' => 'بيجاما أطفال شتوية أنيقة ومريحة', 'price' => 1060, 'img' => '/images/kids-pajama-velvet.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'kids-pajamas', 'name' => 'Girls Cozy Hot Cocoa Printed Winter Pajama Set | SML 1243-2243', 'name_ar' => 'SML 1243-2243 | بيجاما بناتي شتوية بطبعة هوت كاكاو', 'price' => 909, 'img' => '/images/kids-pajama-cocoa.jpg', 'sizes' => ['4-6 Yrs', '6-8 Yrs', '8-10 Yrs', '10-12 Yrs'], 'featured' => false, 'bestseller' => false],
         ];
-
-        $washing = [
-            'en' => 'Machine wash cold on gentle cycle. Do not bleach.',
-            'ar' => 'غسيل بارد على دورة لطيفة بدون مبيضات.',
-        ];
-        // Real colors, sizes, per-size prices and descriptions, keyed by product slug
-        $details = json_decode(
-            (string) file_get_contents(database_path('data/zoormart-details.json')),
-            true,
-            512,
-            JSON_THROW_ON_ERROR
-        );
-
-        // Per-color outfit images so selecting a color switches the product photo immediately
-        $colorImages = [
-            'co-0610-darling-velvet-crewneck-top-border-print-wide-leg-loungewear-set' => [
-                'Charcoal' => '/images/women-co0610-darling-velvet.jpg',
-                'Olive Green' => '/images/women-co0610-olive-green.jpg',
-            ],
-            'co-0645-are-coming-crewneck-top-plaid-wide-leg-loungewear-set' => [
-                'Charcoal' => '/images/women-co0645-charcoal.jpg',
-                'Olive Green' => '/images/women-co0645-plaid.jpg',
-            ],
-            'co-0642-california-varsity-stripe-crewneck-sweatshirt-wide-leg-lounge-set' => [
-                'Slate Blue' => '/images/women-co0642-slate-blue.jpg',
-                'Burgundy' => '/images/women-co0642-burgundy.jpg',
-            ],
-            'co-0845-plus-size-floral-velvet-crewneck-top-wide-leg-loungewear-set' => [
-                'Mauve Plum' => '/images/women-co0845-floral-velvet.jpg',
-                'Burgundy Floral' => '/images/women-co0845-burgundy-floral.jpg',
-                'Olive Floral' => '/images/women-co0845-olive-floral.jpg',
-            ],
-            'ni-0167-ribbed-half-zip-striped-tracksuit-loungewear-co-ord-set' => [
-                'Black' => '/images/women-ni0167-black.jpg',
-                'Sage Teal' => '/images/women-ni0167-halfzip-striped.jpg',
-                'Terracotta' => '/images/women-ni0167-terracotta.jpg',
-            ],
-            'ta-985-ribbed-bell-sleeve-top-with-wide-leg-loungewear-co-ord-set' => [
-                'Sage Green' => '/images/women-ta985-bell-sleeve.jpg',
-                'Coral Peach' => '/images/women-ta985-coral-peach.jpg',
-                'Black' => '/images/women-ta985-black.jpg',
-            ],
-            'ro-ribbed-velvet-lace-trim-v-neck-two-piece-winter-loungewear-set' => [
-                'Emerald Teal' => '/images/women-ro-ribbed-lace.jpg',
-            ],
-            'co-0808-plus-size-embroidered-velvet-crewneck-top-lace-hem-loungewear-set' => [
-                'Olive Taupe' => '/images/women-co0808-lace.jpg',
-            ],
-        ];
-
-        // Once imported, a missing product was renamed or deleted by the admin, so it is not created again
-        $slugs = array_map(fn (array $entry) => Str::slug($entry['name']), $items);
-        $alreadyImported = Product::query()->whereIn('slug', $slugs)->exists();
-
-        $kept = DB::transaction(function () use ($items, $categories, $details, $colorImages, $washing, $alreadyImported) {
-            $kept = [];
-            foreach ($items as $entry) {
-                $category = $categories->get($entry['cat']) ?? $categories->first();
-                if (! $category) {
-                    continue;
-                }
-
-                $slug = Str::slug($entry['name']);
-                $info = $details[$slug] ?? throw new RuntimeException("Missing details for product '{$slug}'.");
-
-                $product = Product::query()->where('slug', $slug)->first();
-                if ($product ? ! $this->isUntouchedPlaceholder($product, $entry, $category->id) : $alreadyImported) {
-                    if (! $product || $product->subtitle === self::PLACEHOLDER_SUBTITLE) {
-                        $kept[] = $entry['name'];
-                    }
-
-                    continue;
-                }
-
-                $attributes = [
-                    'subtitle' => $info['subtitle'],
-                    'subtitle_ar' => $info['subtitle_ar'],
-                    'description' => $info['description'],
-                    'description_ar' => $info['description_ar'],
-                    'fabric_care' => "{$info['fabric']} {$washing['en']}",
-                    'fabric_care_ar' => "{$info['fabric_ar']} {$washing['ar']}",
-                    'price' => $info['price'],
-                ];
-
-                if ($product) {
-                    $product->update($attributes);
-                    $product->variants()->delete();
-                } else {
-                    $product = Product::query()->create([
-                        ...$attributes,
-                        'category_id' => $category->id,
-                        'name' => $entry['name'],
-                        'name_ar' => $entry['name_ar'],
-                        'slug' => $slug,
-                        'compare_at_price' => null,
-                        'stock' => 0,
-                        'images' => [$entry['img']],
-                        'colors' => [],
-                        'sizes' => [],
-                        'is_featured' => $entry['featured'],
-                        'is_bestseller' => $entry['bestseller'],
-                        'is_active' => true,
-                        'rating' => 4.8,
-                        'reviews_count' => 0,
-                    ]);
-                }
-
-                foreach ($info['variants'] as $index => $variant) {
-                    ProductVariant::query()->create([
-                        'product_id' => $product->id,
-                        'color' => $variant['color'],
-                        'color_hex' => $variant['color_hex'],
-                        'image_url' => $colorImages[$slug][$variant['color']] ?? null,
-                        'size' => $variant['size'],
-                        'sku' => sprintf('AV-%s-%02d', $info['code'], $index + 1),
-                        'stock' => 0,
-                        'price_override' => (float) $variant['price'] === (float) $info['price'] ? null : $variant['price'],
-                        'is_active' => true,
-                    ]);
-                }
-
-                $product->syncStockFromVariants();
-            }
-
-            return $kept;
-        });
-
-        if ($kept !== []) {
-            $this->command?->warn('Left as they are, because they were edited, stocked, ordered, renamed or deleted:');
-            foreach ($kept as $name) {
-                $this->command?->line("  - {$name}");
-            }
-        }
-
-        StorefrontCache::flush();
     }
 
     /**
