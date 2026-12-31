@@ -142,6 +142,8 @@ class AdminProductController extends Controller
             'stock' => ['required', 'integer', 'min:0'],
             'images' => ['nullable'],
             'image_file' => ['nullable', 'image', 'max:5120'],
+            'color_image_files' => ['nullable', 'array'],
+            'color_image_files.*' => ['nullable', 'image', 'max:5120'],
             'colors' => ['nullable'],
             'sizes' => ['nullable'],
             'variants' => ['nullable'],
@@ -255,6 +257,26 @@ class AdminProductController extends Controller
             return;
         }
 
+        // Handle optional per-color uploaded images: color_image_keys[i] => color_image_files[i]
+        $uploadedColorImages = [];
+        $colorKeys = $request->input('color_image_keys', []);
+        $colorFiles = $request->file('color_image_files', []);
+        if (is_array($colorFiles)) {
+            foreach ($colorFiles as $idx => $file) {
+                if (! $file || ! $file->isValid()) {
+                    continue;
+                }
+                $colorName = is_array($colorKeys) && isset($colorKeys[$idx])
+                    ? trim((string) $colorKeys[$idx])
+                    : trim((string) $idx);
+                if ($colorName === '') {
+                    continue;
+                }
+                $stored = $file->store('products', 'public');
+                $uploadedColorImages[$colorName] = '/storage/'.$stored;
+            }
+        }
+
         $keptIds = [];
         foreach ($variantsPayload as $row) {
             if (! is_array($row)) {
@@ -285,10 +307,18 @@ class AdminProductController extends Controller
                 ? $this->uniqueVariantSku($requestedSku, $existingVariant?->id)
                 : ($existingVariant?->sku ?: $this->generateVariantSku($product->id, $color, $size, $existingVariant?->id));
 
+            $imageUrl = array_key_exists('image_url', $row)
+                ? (trim((string) ($row['image_url'] ?? '')) ?: null)
+                : $existingVariant?->image_url;
+            if (isset($uploadedColorImages[$color])) {
+                $imageUrl = $uploadedColorImages[$color];
+            }
+
             $attributes = [
                 'product_id' => $product->id,
                 'color' => $color,
                 'color_hex' => trim((string) ($row['color_hex'] ?? '#C45D3E')) ?: '#C45D3E',
+                'image_url' => $imageUrl,
                 'size' => $size,
                 'sku' => $sku,
                 'stock' => max(0, (int) ($row['stock'] ?? 0)),

@@ -81,6 +81,7 @@ export default function AdminProductsPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [imageFile, setImageFile] = useState(null);
+  const [colorImageFiles, setColorImageFiles] = useState({});
   const [variants, setVariants] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -218,6 +219,7 @@ export default function AdminProductsPage() {
   const openCreateModal = () => {
     setEditing(null);
     setImageFile(null);
+    setColorImageFiles({});
     setError('');
     setForm({
       ...EMPTY_FORM,
@@ -230,6 +232,7 @@ export default function AdminProductsPage() {
   const openEditModal = (product) => {
     setEditing(product);
     setImageFile(null);
+    setColorImageFiles({});
     setError('');
     setForm({
       category_id: String(product.category_id),
@@ -257,6 +260,7 @@ export default function AdminProductsPage() {
             id: v.id,
             color: v.color,
             color_hex: v.color_hex || '#C45D3E',
+            image_url: v.image_url || '',
             size: v.size,
             sku: v.sku || '',
             stock: v.stock ?? 0,
@@ -289,6 +293,7 @@ export default function AdminProductsPage() {
             : {
                 color: c.name,
                 color_hex: c.hex || '#C45D3E',
+                image_url: '',
                 size: s,
                 sku: '',
                 stock: 10,
@@ -312,6 +317,27 @@ export default function AdminProductsPage() {
     setVariants(next);
     setForm((prev) => ({ ...prev, stock: sumVariantStock(next) }));
   };
+
+  const handleColorImageUrlChange = (colorName, url) => {
+    setVariants((prev) =>
+      prev.map((row) => (row.color === colorName ? { ...row, image_url: url } : row))
+    );
+  };
+
+  const uniqueVariantColors = Array.from(
+    variants.reduce((map, v) => {
+      if (v.color && !map.has(v.color)) {
+        map.set(v.color, {
+          name: v.color,
+          hex: v.color_hex || '#C45D3E',
+          image_url: v.image_url || '',
+        });
+      } else if (v.color && v.image_url && !map.get(v.color).image_url) {
+        map.get(v.color).image_url = v.image_url;
+      }
+      return map;
+    }, new Map()).values()
+  );
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -356,6 +382,7 @@ export default function AdminProductsPage() {
               id: v.id || undefined,
               color: v.color,
               color_hex: v.color_hex,
+              image_url: v.image_url ? v.image_url.trim() : null,
               size: v.size,
               sku: v.sku || undefined,
               stock: Number(v.stock || 0),
@@ -365,6 +392,12 @@ export default function AdminProductsPage() {
           )
         );
       }
+      Object.entries(colorImageFiles).forEach(([colorName, file], idx) => {
+        if (file) {
+          fd.append(`color_image_keys[${idx}]`, colorName);
+          fd.append(`color_image_files[${idx}]`, file);
+        }
+      });
       fd.append('is_featured', form.is_featured ? '1' : '0');
       fd.append('is_bestseller', form.is_bestseller ? '1' : '0');
       fd.append('is_active', form.is_active ? '1' : '0');
@@ -921,6 +954,69 @@ export default function AdminProductsPage() {
                   />
                 </div>
               </div>
+
+              {/* Per-Color Images */}
+              {uniqueVariantColors.length > 1 && (
+                <div className="pt-2 border-t border-sand space-y-2.5">
+                  <div>
+                    <div className="text-xs font-semibold uppercase text-cocoa">
+                      {lang === 'ar' ? 'صور كل لون' : 'Color Images'}
+                    </div>
+                    <p className="text-[11px] text-cocoa/80">
+                      {lang === 'ar'
+                        ? 'حدّد صورة لكل لون علشان تتغيّر تلقائياً لما العميل يختار اللون.'
+                        : 'Set a photo per color so the product image switches automatically when customers pick a color.'}
+                    </p>
+                  </div>
+                  <div className="space-y-2 max-h-52 overflow-y-auto pe-1">
+                    {uniqueVariantColors.map((c) => (
+                      <div
+                        key={c.name}
+                        className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 p-2 rounded-xl border border-sand bg-cream/60"
+                      >
+                        <img
+                          src={c.image_url || form.image_url || '/images/women-warmers.jpg'}
+                          alt=""
+                          className="w-10 h-10 rounded-lg object-cover object-top border border-sand shrink-0 bg-white"
+                        />
+                        <div className="inline-flex items-center gap-1.5 min-w-[110px] shrink-0">
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-espresso/20 shrink-0"
+                            style={{ backgroundColor: c.hex }}
+                          />
+                          <span className="text-xs font-semibold text-espresso truncate max-w-[100px]">
+                            {c.name}
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          value={c.image_url}
+                          onChange={(e) => handleColorImageUrlChange(c.name, e.target.value)}
+                          placeholder="/images/..."
+                          className="flex-1 min-w-[140px] rounded-lg border border-sand bg-white px-2.5 py-1.5 text-xs text-espresso"
+                        />
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-sand bg-white text-[11px] text-cocoa cursor-pointer hover:border-terracotta shrink-0">
+                          <Upload className="w-3.5 h-3.5 text-terracotta" />
+                          <span className="max-w-[80px] truncate">
+                            {colorImageFiles[c.name]?.name || (lang === 'ar' ? 'رفع' : 'Upload')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) =>
+                              setColorImageFiles((prev) => ({
+                                ...prev,
+                                [c.name]: e.target.files?.[0] || null,
+                              }))
+                            }
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Variant SKUs & Per-Option Inventory */}
               <div className="pt-2 border-t border-sand space-y-2.5">

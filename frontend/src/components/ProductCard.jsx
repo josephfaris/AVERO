@@ -1,4 +1,5 @@
 import { Heart, ShoppingBag, Star } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,10 +10,22 @@ export default function ProductCard({ product }) {
   const { isWished, toggleWishlist } = useWishlist();
   const { t, loc, formatPrice, translateColor } = useLanguage();
   const wished = isWished(product.id);
+  const [activeColorImg, setActiveColorImg] = useState(null);
+  const [activeColorName, setActiveColorName] = useState(null);
 
   const productName = loc(product, 'name');
   const categoryName = product.category ? loc(product.category, 'name') : t('warmersFallback');
-  const image = product.images?.[0] || '/images/women-warmers.jpg';
+  const baseImage = product.images?.[0] || '/images/women-warmers.jpg';
+  const image = activeColorImg || baseImage;
+
+  const resolveColorImage = (colorObj, idx) => {
+    if (colorObj?.image_url) return colorObj.image_url;
+    const match = Array.isArray(product.variants)
+      ? product.variants.find((v) => v.color === colorObj?.name && v.image_url)
+      : null;
+    if (match?.image_url) return match.image_url;
+    return idx === 0 ? baseImage : null;
+  };
   const hasDiscount =
     product.compare_at_price && Number(product.compare_at_price) > Number(product.price);
   const discountPercent = hasDiscount
@@ -97,14 +110,38 @@ export default function ProductCard({ product }) {
           {/* Color Swatches */}
           {Array.isArray(product.colors) && product.colors.length > 0 && (
             <div className="flex items-center gap-1.5 mt-2">
-              {product.colors.slice(0, 4).map((c) => (
-                <span
-                  key={c.name}
-                  title={translateColor(c.name)}
-                  className="w-3.5 h-3.5 rounded-full border border-espresso/20"
-                  style={{ backgroundColor: c.hex || '#C45D3E' }}
-                />
-              ))}
+              {product.colors.slice(0, 4).map((c, idx) => {
+                const swatchImg = resolveColorImage(c, idx);
+                const isActive = activeColorName === c.name;
+                return (
+                  <button
+                    key={c.name}
+                    type="button"
+                    title={translateColor(c.name)}
+                    aria-label={translateColor(c.name)}
+                    onMouseEnter={() => {
+                      if (swatchImg) {
+                        setActiveColorImg(swatchImg);
+                        setActiveColorName(c.name);
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (swatchImg) {
+                        setActiveColorImg(swatchImg);
+                        setActiveColorName(c.name);
+                      }
+                    }}
+                    className={`w-3.5 h-3.5 rounded-full border transition ${
+                      isActive
+                        ? 'border-terracotta ring-2 ring-terracotta/30 scale-110'
+                        : 'border-espresso/20 hover:scale-110'
+                    }`}
+                    style={{ backgroundColor: c.hex || '#C45D3E' }}
+                  />
+                );
+              })}
               {product.colors.length > 4 && (
                 <span className="text-[11px] text-cocoa">+{product.colors.length - 4}</span>
               )}

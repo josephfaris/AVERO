@@ -45,8 +45,8 @@ class ZoormartCatalogSeeder extends Seeder
             // --- WOMEN: PAJAMAS ---
             ['cat' => 'women-pajamas', 'name' => 'SM-6329 | Women\'s Red "Happiness Comes With snowflakes" Penguin Velvet Pajama Set', 'name_ar' => 'SM-6329 | بيجاما حريمي قطيفة حمراء بطبعة بطريق وثلوج', 'price' => 1409, 'img' => '/images/women-sm6329-penguin.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'CO-0610 | "darling" Velvet Crewneck Top & Border-Print Wide-Leg Loungewear Set', 'name_ar' => 'CO-0610 | طقم منزلي قطيفة بنطلون واسع بطبعة darling', 'price' => 1469, 'img' => '/images/women-co0610-darling-velvet.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
-            ['cat' => 'women-pajamas', 'name' => 'CO-0645 | "ARE COMING" Crewneck Top & Plaid Wide-Leg Loungewear Set', 'name_ar' => 'CO-0645 | طقم منزلي توب وبنطلون كاروه واسع', 'price' => 1469, 'img' => '/images/women-co0645-plaid.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
-            ['cat' => 'women-pajamas', 'name' => 'CO-0642 | California Varsity Stripe Crewneck Sweatshirt & Wide-Leg Lounge Set', 'name_ar' => 'CO-0642 | طقم سويت شيرت كاليفورنيا وبنطلون واسع', 'price' => 1809, 'img' => '/images/women-co0642-varsity.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0645 | "ARE COMING" Crewneck Top & Plaid Wide-Leg Loungewear Set', 'name_ar' => 'CO-0645 | طقم منزلي توب وبنطلون كاروه واسع', 'price' => 1469, 'img' => '/images/women-co0645-charcoal.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'CO-0642 | California Varsity Stripe Crewneck Sweatshirt & Wide-Leg Lounge Set', 'name_ar' => 'CO-0642 | طقم سويت شيرت كاليفورنيا وبنطلون واسع', 'price' => 1809, 'img' => '/images/women-co0642-slate-blue.jpg', 'sizes' => ['M', 'L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'CO-0808 | Plus-Size Embroidered Velvet Crewneck Top & Lace-Hem Loungewear Set', 'name_ar' => 'CO-0808 | طقم مقاسات خاصة قطيفة مطرزة بدانتيل', 'price' => 1589, 'img' => '/images/women-co0808-lace.jpg', 'sizes' => ['3XL', '4XL', '5XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'CO-0836 | Plus-Size Slate Blue Velvet Top & Tile Floral Wide-Leg Loungewear Set', 'name_ar' => 'CO-0836 | بيجاما مقاسات خاصة قطيفة أزرق سلات وبنطلون مشجر واسع', 'price' => 1589, 'img' => '/images/women-co0836-slate-floral.jpg', 'sizes' => ['L', 'XL', 'XXL'], 'featured' => true, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'CO-0845 | Plus-Size Floral Velvet Crewneck Top & Wide-Leg Loungewear Set', 'name_ar' => 'CO-0845 | بيجاما مقاسات خاصة قطيفة مشجرة وبنطلون واسع', 'price' => 1589, 'img' => '/images/women-co0845-floral-velvet.jpg', 'sizes' => ['L', 'XL', 'XXL'], 'featured' => false, 'bestseller' => false],
@@ -56,7 +56,7 @@ class ZoormartCatalogSeeder extends Seeder
             ['cat' => 'women-pajamas', 'name' => 'MO-3109 | Soft Blue & Cream Striped Button-Up Pajama Set with Embroidered Bunny Patch', 'name_ar' => 'MO-3109 | بيجاما أزرق فاتح وكريمي مخططة بأزرار وتطريز أرنب', 'price' => 1049, 'img' => '/images/women-blue-striped-bunny.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'MO-2845 | Soft White Hello Kitty Print Button-Up Pajama Set with Plush Pocket Patch & Hair Band', 'name_ar' => 'MO-2845 | بيجاما بيضاء طبعة هيلو كيتي بأزرار وتوكة شعر', 'price' => 979, 'img' => '/images/women-mo2845-white-kitty.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'Moon Home Wear MO-3103 – Plush Polka Dot Pajama Set with Pink Collar', 'name_ar' => 'MO-3103 | بيجاما قطيفة منقطة بياقة بينك من مون', 'price' => 979, 'img' => '/images/women-pajamas.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
-            ['cat' => 'women-pajamas', 'name' => 'NI-0167 | Ribbed Half-Zip Striped Tracksuit & Loungewear Co-ord Set', 'name_ar' => 'NI-0167 | طقم منزلي مضلع مخطط بنصف سحاب', 'price' => 1149, 'img' => '/images/women-ni0167-halfzip-striped.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
+            ['cat' => 'women-pajamas', 'name' => 'NI-0167 | Ribbed Half-Zip Striped Tracksuit & Loungewear Co-ord Set', 'name_ar' => 'NI-0167 | طقم منزلي مضلع مخطط بنصف سحاب', 'price' => 1149, 'img' => '/images/women-ni0167-black.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'Blush Pink Ribbed Loungewear Set', 'name_ar' => 'طقم منزلي مضلع لون بينك هادئ', 'price' => 1870, 'img' => '/images/women-blush-ribbed.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'Burgundy Ribbed Polo Collar Loungewear Set', 'name_ar' => 'طقم منزلي مضلع عنابي بياقة بولو', 'price' => 1900, 'img' => '/images/women-burgundy-polo.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
             ['cat' => 'women-pajamas', 'name' => 'Cozy Cream Ribbed Patchwork Loungewear Set', 'name_ar' => 'طقم منزلي مضلع كريمي بتصميم باتش وورك', 'price' => 1880, 'img' => '/images/women-cream-patchwork.jpg', 'sizes' => ['S', 'M', 'L', 'XL'], 'featured' => false, 'bestseller' => false],
@@ -102,11 +102,48 @@ class ZoormartCatalogSeeder extends Seeder
             JSON_THROW_ON_ERROR
         );
 
+        // Per-color outfit images so selecting a color switches the product photo immediately
+        $colorImages = [
+            'co-0610-darling-velvet-crewneck-top-border-print-wide-leg-loungewear-set' => [
+                'Charcoal' => '/images/women-co0610-darling-velvet.jpg',
+                'Olive Green' => '/images/women-co0610-olive-green.jpg',
+            ],
+            'co-0645-are-coming-crewneck-top-plaid-wide-leg-loungewear-set' => [
+                'Charcoal' => '/images/women-co0645-charcoal.jpg',
+                'Olive Green' => '/images/women-co0645-plaid.jpg',
+            ],
+            'co-0642-california-varsity-stripe-crewneck-sweatshirt-wide-leg-lounge-set' => [
+                'Slate Blue' => '/images/women-co0642-slate-blue.jpg',
+                'Burgundy' => '/images/women-co0642-burgundy.jpg',
+            ],
+            'co-0845-plus-size-floral-velvet-crewneck-top-wide-leg-loungewear-set' => [
+                'Mauve Plum' => '/images/women-co0845-floral-velvet.jpg',
+                'Burgundy Floral' => '/images/women-co0845-burgundy-floral.jpg',
+                'Olive Floral' => '/images/women-co0845-olive-floral.jpg',
+            ],
+            'ni-0167-ribbed-half-zip-striped-tracksuit-loungewear-co-ord-set' => [
+                'Black' => '/images/women-ni0167-black.jpg',
+                'Sage Teal' => '/images/women-ni0167-halfzip-striped.jpg',
+                'Terracotta' => '/images/women-ni0167-terracotta.jpg',
+            ],
+            'ta-985-ribbed-bell-sleeve-top-with-wide-leg-loungewear-co-ord-set' => [
+                'Sage Green' => '/images/women-ta985-bell-sleeve.jpg',
+                'Coral Peach' => '/images/women-ta985-coral-peach.jpg',
+                'Black' => '/images/women-ta985-black.jpg',
+            ],
+            'ro-ribbed-velvet-lace-trim-v-neck-two-piece-winter-loungewear-set' => [
+                'Emerald Teal' => '/images/women-ro-ribbed-lace.jpg',
+            ],
+            'co-0808-plus-size-embroidered-velvet-crewneck-top-lace-hem-loungewear-set' => [
+                'Olive Taupe' => '/images/women-co0808-lace.jpg',
+            ],
+        ];
+
         // Once imported, a missing product was renamed or deleted by the admin, so it is not created again
         $slugs = array_map(fn (array $entry) => Str::slug($entry['name']), $items);
         $alreadyImported = Product::query()->whereIn('slug', $slugs)->exists();
 
-        $kept = DB::transaction(function () use ($items, $categories, $details, $washing, $alreadyImported) {
+        $kept = DB::transaction(function () use ($items, $categories, $details, $colorImages, $washing, $alreadyImported) {
             $kept = [];
             foreach ($items as $entry) {
                 $category = $categories->get($entry['cat']) ?? $categories->first();
@@ -164,6 +201,7 @@ class ZoormartCatalogSeeder extends Seeder
                         'product_id' => $product->id,
                         'color' => $variant['color'],
                         'color_hex' => $variant['color_hex'],
+                        'image_url' => $colorImages[$slug][$variant['color']] ?? null,
                         'size' => $variant['size'],
                         'sku' => sprintf('AV-%s-%02d', $info['code'], $index + 1),
                         'stock' => 0,

@@ -577,4 +577,53 @@ class EcommerceFeaturesTest extends TestCase
             ->getJson('/api/admin/dashboard')
             ->assertOk();
     }
+
+    public function test_variant_color_images_sync_to_product_colors_and_storefront_payload(): void
+    {
+        $fixture = $this->createCatalogFixture();
+        $product = $fixture['product'];
+        $admin = $fixture['admin'];
+        $adminToken = $admin->createToken('test-admin-color-img', ['admin'])->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->postJson("/api/admin/products/{$product->id}", [
+                'category_id' => $product->category_id,
+                'name' => $product->name,
+                'description' => $product->description,
+                'price' => $product->price,
+                'stock' => 5,
+                'images' => ['/images/women-co0610-darling-velvet.jpg'],
+                'sizes' => ['S/M', 'L/XL'],
+                'colors' => [
+                    ['name' => 'Charcoal', 'hex' => '#374151'],
+                    ['name' => 'Olive Green', 'hex' => '#556B2F'],
+                ],
+                'variants' => [
+                    [
+                        'color' => 'Charcoal',
+                        'color_hex' => '#374151',
+                        'image_url' => '/images/women-co0610-darling-velvet.jpg',
+                        'size' => 'S/M',
+                        'stock' => 3,
+                        'is_active' => true,
+                    ],
+                    [
+                        'color' => 'Olive Green',
+                        'color_hex' => '#556B2F',
+                        'image_url' => '/images/women-co0610-olive-green.jpg',
+                        'size' => 'L/XL',
+                        'stock' => 2,
+                        'is_active' => true,
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('colors.0.image_url', '/images/women-co0610-darling-velvet.jpg')
+            ->assertJsonPath('colors.1.image_url', '/images/women-co0610-olive-green.jpg');
+
+        $this->getJson("/api/products/{$product->slug}")
+            ->assertOk()
+            ->assertJsonPath('product.variants.1.image_url', '/images/women-co0610-olive-green.jpg')
+            ->assertJsonPath('product.colors.1.image_url', '/images/women-co0610-olive-green.jpg');
+    }
 }

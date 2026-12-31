@@ -115,6 +115,48 @@ export default function ProductDetailPage() {
 
   const variants = useMemo(() => (Array.isArray(product?.variants) ? product.variants : []), [product]);
 
+  const colorImageMap = useMemo(() => {
+    const map = new Map();
+    const baseImg = product?.images?.[0] || '/images/women-warmers.jpg';
+    for (const v of variants) {
+      if (v.color && v.image_url && !map.has(v.color)) {
+        map.set(v.color, v.image_url);
+      }
+    }
+    if (Array.isArray(product?.colors)) {
+      product.colors.forEach((c, idx) => {
+        if (c?.name && c?.image_url && !map.has(c.name)) {
+          map.set(c.name, c.image_url);
+        } else if (idx === 0 && c?.name && !map.has(c.name)) {
+          map.set(c.name, baseImg);
+        }
+      });
+    }
+    return map;
+  }, [product, variants]);
+
+  const galleryImages = useMemo(() => {
+    const list = product?.images?.length ? [...product.images] : ['/images/women-warmers.jpg'];
+    const seen = new Set(list);
+    for (const imgUrl of colorImageMap.values()) {
+      if (imgUrl && !seen.has(imgUrl)) {
+        seen.add(imgUrl);
+        list.push(imgUrl);
+      }
+    }
+    return list;
+  }, [product, colorImageMap]);
+
+  useEffect(() => {
+    if (!selectedColor || galleryImages.length === 0) return;
+    const colorImg = colorImageMap.get(selectedColor);
+    if (!colorImg) return;
+    const idx = galleryImages.indexOf(colorImg);
+    if (idx !== -1) {
+      setActiveImage(idx);
+    }
+  }, [selectedColor, colorImageMap, galleryImages]);
+
   const activeVariant = useMemo(() => {
     if (variants.length === 0) return null;
     return (
@@ -178,7 +220,10 @@ export default function ProductDetailPage() {
   const productSubtitle = loc(product, 'subtitle');
   const productDescription = loc(product, 'description');
   const productFabricCare = loc(product, 'fabric_care');
-  const images = product.images?.length ? product.images : ['/images/women-warmers.jpg'];
+  const images = galleryImages;
+  const selectedColorMeta = Array.isArray(product.colors)
+    ? product.colors.find((c) => c.name === selectedColor)
+    : null;
   const hasDiscount =
     product.compare_at_price && Number(product.compare_at_price) > effectivePrice;
   const savings = hasDiscount ? Number(product.compare_at_price) - effectivePrice : 0;
@@ -279,9 +324,10 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-6 space-y-3">
           <div className="relative aspect-square rounded-3xl overflow-hidden bg-white border border-sand shadow-sm">
             <img
+              key={images[activeImage] || images[0]}
               src={images[activeImage] || images[0]}
-              alt={productName}
-              className="w-full h-full object-cover object-top"
+              alt={`${productName}${selectedColor && selectedColor !== 'Default' ? ` - ${translateColor(selectedColor)}` : ''}`}
+              className="w-full h-full object-cover object-top transition-opacity duration-200"
             />
             {effectiveStock <= 0 && (
               <div className="absolute top-4 start-4">
@@ -290,24 +336,42 @@ export default function ProductDetailPage() {
                 </span>
               </div>
             )}
+            {selectedColorMeta && Array.isArray(product.colors) && product.colors.length > 1 && (
+              <div className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-xs border border-sand shadow-xs text-xs font-semibold text-espresso">
+                <span
+                  className="w-3 h-3 rounded-full border border-espresso/25 shrink-0"
+                  style={{ backgroundColor: selectedColorMeta.hex || '#C45D3E' }}
+                />
+                <span>{translateColor(selectedColorMeta.name)}</span>
+              </div>
+            )}
           </div>
 
           {images.length > 1 && (
             <div className="flex gap-3 overflow-x-auto no-scrollbar">
-              {images.map((img, idx) => (
-                <button
-                  key={`${img}-${idx}`}
-                  type="button"
-                  onClick={() => setActiveImage(idx)}
-                  className={`w-20 h-20 rounded-xl overflow-hidden border-2 shrink-0 transition ${
-                    activeImage === idx
-                      ? 'border-terracotta shadow-sm'
-                      : 'border-sand opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
-                </button>
-              ))}
+              {images.map((img, idx) => {
+                const matchedColor = Array.from(colorImageMap.entries()).find(
+                  ([, url]) => url === img
+                )?.[0];
+                return (
+                  <button
+                    key={`${img}-${idx}`}
+                    type="button"
+                    title={matchedColor ? translateColor(matchedColor) : ''}
+                    onClick={() => {
+                      setActiveImage(idx);
+                      if (matchedColor) setSelectedColor(matchedColor);
+                    }}
+                    className={`w-20 h-20 rounded-xl overflow-hidden border-2 shrink-0 transition ${
+                      activeImage === idx
+                        ? 'border-terracotta shadow-sm'
+                        : 'border-sand opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={img} alt="" className="w-full h-full object-cover object-top" />
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

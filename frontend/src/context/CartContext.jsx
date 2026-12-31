@@ -60,7 +60,7 @@ export function CartProvider({ children }) {
       resolvedVariant?.price_override != null
         ? Number(resolvedVariant.price_override)
         : Number(product.price);
-    const image = product?.images?.[0] || '/images/women-warmers.jpg';
+    const image = resolvedVariant?.image_url || product?.images?.[0] || '/images/women-warmers.jpg';
     const key = resolvedVariant
       ? `${product.id}__v${resolvedVariant.id}`
       : `${product.id}__${resolvedColor}__${resolvedSize}`;

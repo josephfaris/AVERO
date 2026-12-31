@@ -14,6 +14,7 @@ class ProductVariant extends Model
         'product_id',
         'color',
         'color_hex',
+        'image_url',
         'size',
         'sku',
         'stock',

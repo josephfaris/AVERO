@@ -114,22 +114,25 @@ class Product extends Model
         }
 
         $totalStock = (int) $activeVariants->sum('stock');
-        $colors = [];
-        $seenColors = [];
+        $colorsByName = [];
         $sizes = [];
 
         foreach ($activeVariants as $variant) {
-            if (! isset($seenColors[$variant->color])) {
-                $seenColors[$variant->color] = true;
-                $colors[] = [
+            if (! isset($colorsByName[$variant->color])) {
+                $colorsByName[$variant->color] = [
                     'name' => $variant->color,
                     'hex' => $variant->color_hex ?: '#C45D3E',
                 ];
+            }
+            if (! empty($variant->image_url) && empty($colorsByName[$variant->color]['image_url'])) {
+                $colorsByName[$variant->color]['image_url'] = $variant->image_url;
             }
             if (! in_array($variant->size, $sizes, true)) {
                 $sizes[] = $variant->size;
             }
         }
+
+        $colors = array_values($colorsByName);
 
         $this->forceFill([
             'stock' => $totalStock,
