@@ -83,4 +83,36 @@ class ZoormartCatalogSeederTest extends TestCase
         $this->assertSame('Red Pajama', $renamed->fresh()->name);
         $this->assertSame(48, Product::query()->count());
     }
+
+    public function test_image_sync_updates_photos_only_and_keeps_stock_prices_and_uploads(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $stocked = Product::query()->where('slug', 'like', 'co-0610-%')->firstOrFail();
+        $stocked->variants()->update(['image_url' => null, 'stock' => 6, 'price_override' => 1111]);
+        $stocked->syncStockFromVariants();
+        $stocked->update(['images' => ['/images/women-pajamas.jpg'], 'price' => 1234]);
+        $uploaded = Product::query()->where('slug', 'like', 'co-0645-%')->firstOrFail();
+        $uploaded->variants()->where('color', 'Charcoal')->update(['image_url' => '/storage/products/mine.jpg']);
+        $uploaded->update(['images' => ['/storage/products/main.jpg']]);
+
+        $variantState = fn () => ProductVariant::query()->orderBy('id')
+            ->get(['id', 'color', 'size', 'sku', 'stock', 'price_override', 'is_active'])->toArray();
+        $productState = fn () => Product::query()->orderBy('id')->get(['id', 'price', 'stock', 'sizes', 'is_active'])->toArray();
+        $before = [$variantState(), $productState()];
+
+        $this->artisan('avero:sync-catalog-images', ['--dry-run' => true])->assertSuccessful();
+        $this->assertSame(['/images/women-pajamas.jpg'], $stocked->fresh()->images);
+
+        $this->artisan('avero:sync-catalog-images')->assertSuccessful();
+
+        $this->assertSame($before, [$variantState(), $productState()]);
+        $stocked->refresh();
+        $this->assertSame(['/images/women-co0610-darling-velvet.jpg'], $stocked->images);
+        $olive = '/images/women-co0610-olive-green.jpg';
+        $this->assertSame([$olive], $stocked->variants()->where('color', 'Olive Green')->pluck('image_url')->unique()->all());
+        $this->assertSame($olive, collect($stocked->colors)->firstWhere('name', 'Olive Green')['image_url']);
+        $this->assertSame(['/storage/products/main.jpg'], $uploaded->fresh()->images);
+        $this->assertSame('/storage/products/mine.jpg', $uploaded->variants()->where('color', 'Charcoal')->value('image_url'));
+    }
 }

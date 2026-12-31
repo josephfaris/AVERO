@@ -132,7 +132,7 @@ class OrderController extends Controller
                     'product_id' => $product->id,
                     'product_variant_id' => $variant?->id,
                     'product_name' => $product->name,
-                    'product_image' => $images[0] ?? null,
+                    'product_image' => $variant?->image_url ?: ($images[0] ?? null),
                     'color' => $variant?->color ?? ($entry['color'] ?? null),
                     'size' => $variant?->size ?? ($entry['size'] ?? null),
                     'sku' => $variant?->sku,
